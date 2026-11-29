@@ -284,6 +284,55 @@ class NetMdService {
     return after;
   }
 
+  // Tracks are deleted one at a time, last first, and each deletion is
+  // verified by reading the disc back before the next one. On a grouped disc
+  // the group information is written once at the end (rewriting it after
+  // every track took about half the time); until then the recorder keeps the
+  // old line, which it tolerates. If a deletion fails, the groups are brought
+  // up to date for the tracks already deleted, but only when the disc reads
+  // back exactly as last verified.
+  async deleteTracks(current, indices) {
+    const start = current;
+    const grouped = start.groupCount > 1;
+    const expectedTracks = disc => JSON.stringify(disc.tracks.map(({ no, ...t }) => t));
+    let verified = start, groups = start.groups, done = 0;
+    const finishGroups = async () => {
+      if (!grouped || !done) return verified;
+      await this.sleep(1000);
+      return this.writeGroups(verified, { title: start.groupedTitle, groups });
+    };
+    if (grouped) {
+      let planned = groups;
+      for (const index of indices) planned = groupTitles.deleteTrack(planned, index).groups;
+      this.log('group-delete-plan', { before: start.rawTitle, after: groupTitles.composeRawTitle({ title: start.groupedTitle, groups: planned }) });
+    }
+    try {
+      for (const index of indices) {
+        const expected = verified.tracks.filter((_, i) => i !== index).map(({ no, ...t }) => t);
+        const deleted = disc => JSON.stringify(expected) === expectedTracks(disc);
+        const after = await this.change(['delete', index, index], deleted, 90000);
+        if (!deleted(after)) {
+          throw new Error('Deletion could not be verified. No further tracks were deleted. Refresh the disc.');
+        }
+        if (grouped) this.checkGroupsUntouched(start, after);
+        verified = after;
+        if (grouped) groups = groupTitles.deleteTrack(groups, index).groups;
+        done++;
+      }
+    } catch (error) {
+      if (!grouped || !done) throw error;
+      let disc;
+      try { disc = await this.readDisc(); } catch { disc = null; }
+      if (!disc || disc.rawTitle !== start.rawTitle || expectedTracks(disc) !== expectedTracks(verified)) {
+        throw new Error(`${error.message} ${done} track(s) were deleted, but the disc's groups were not updated for them. Refresh the disc and check the groups; the intended group information is saved in Diagnostics.`);
+      }
+      verified = disc;
+      try { await finishGroups(); } catch (groupError) { throw new Error(`${error.message} ${groupError.message}`); }
+      throw new Error(`${error.message} The groups were updated for the ${done} track(s) already deleted.`);
+    }
+    return finishGroups();
+  }
+
   // The disc's current title and groups, when they can be rewritten safely.
   groupLayout(disc) {
     if (typeof disc.groupedTitle !== 'string' || disc.groupingNote) {
@@ -384,24 +433,7 @@ class NetMdService {
         }
         if (!await confirm(`Permanently delete ${indices.length} track(s)?`, names)) return current;
         current = await this.assertUnchanged(current.revision);
-        // One track at a time: each deletion is verified and the group
-        // information brought up to date before the next one.
-        for (const index of indices) {
-          const before = current;
-          const grouped = before.groupCount > 1;
-          const plan = grouped ? groupTitles.deleteTrack(before.groups, index) : null;
-          const expected = before.tracks.filter((_, i) => i !== index).map(({ no, ...t }) => t);
-          const deleted = disc => JSON.stringify(expected) === JSON.stringify(disc.tracks.map(({ no, ...t }) => t));
-          current = await this.change(['delete', index, index], deleted, 90000);
-          if (!deleted(current)) {
-            throw new Error('Deletion could not be verified. No further tracks were deleted. Refresh the disc.');
-          }
-          if (grouped) {
-            this.checkGroupsUntouched(before, current);
-            await this.sleep(1000);
-            current = await this.writeGroups(current, { title: before.groupedTitle, groups: plan.groups });
-          }
-        }
+        current = await this.deleteTracks(current, indices);
       }
       return current;
     });
