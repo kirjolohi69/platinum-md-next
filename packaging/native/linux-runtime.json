@@ -114,11 +114,11 @@
     },
     {
       "package": "libudev1",
-      "version": "249.11-0ubuntu3.22",
-      "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/systemd/libudev1_249.11-0ubuntu3.22_amd64.deb",
-      "sha256": "48e47354d8d421b59bc2aac1437bc6b22ba04526963e4a73f9313b0dd518556b",
+      "version": "249.11-0ubuntu3.23",
+      "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/systemd/libudev1_249.11-0ubuntu3.23_amd64.deb",
+      "sha256": "e6bf821bc82eb05ba44692242a4da43b34b65ce137c0c4a46986bb122a4624ef",
       "source": "systemd",
-      "sourceVersion": "249.11-0ubuntu3.22",
+      "sourceVersion": "249.11-0ubuntu3.23",
       "sourceFiles": [
         {
           "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/systemd/systemd_249.11.orig.tar.gz",
@@ -126,14 +126,14 @@
           "filename": "systemd_249.11.orig.tar.gz"
         },
         {
-          "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/systemd/systemd_249.11-0ubuntu3.22.debian.tar.xz",
-          "sha256": "4ce334b6483e938692c7fa1a29c6c69a518053a62b2b67752d57fcadf24bce57",
-          "filename": "systemd_249.11-0ubuntu3.22.debian.tar.xz"
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/systemd/systemd_249.11-0ubuntu3.23.debian.tar.xz",
+          "sha256": "149803061ffbd7b5deb82747a58fe482d9ff23849bfbed40aac19ccae1462c81",
+          "filename": "systemd_249.11-0ubuntu3.23.debian.tar.xz"
         },
         {
-          "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/systemd/systemd_249.11-0ubuntu3.22.dsc",
-          "sha256": "722f7ef054c6696d19dd0eb3228668a1807011a7ba04e5cdd22e6c93a82b17d0",
-          "filename": "systemd_249.11-0ubuntu3.22.dsc"
+          "url": "https://archive.ubuntu.com/ubuntu/pool/main/s/systemd/systemd_249.11-0ubuntu3.23.dsc",
+          "sha256": "96d06c4f802aa2a7b4d52dbcbbb04648994f7e8ba2eaef8fe3039075050f1a6d",
+          "filename": "systemd_249.11-0ubuntu3.23.dsc"
         }
       ]
     },
