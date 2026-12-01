@@ -1,4 +1,4 @@
-**⚠️ Note that this software is 100% vibe-coded, first with ChatGPT and now with Claude ⚠️**
+**⚠️ Note that this software is 100% vibe-coded ⚠️**
 
 <p align="center"><img src="static/icons/platinum-md-next.svg" width="128" height="128" alt="Platinum-MD Next logo"></p>
 
