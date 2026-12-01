@@ -196,3 +196,11 @@ Owner's Linux Mint 22.3 desktop with a Sony MZ-N910, normal (non-admin) user acc
 - Final retest: renaming, deleting (including every track) and moving on grouped discs worked. A 9-track CD album recorded in LP4 without errors; CD extraction ran at a steady ~3.6x on an older USB CD drive, so reading was the slowest step.
 - Recording pipeline (next track read and encoded while the current one is sent): CD-to-MiniDisc transfers were noticeably faster, and the "Meanwhile" status line showed the background read.
 - Recording a CD into a new group: on a titled disc ("testi") the recorded album appeared as its own group with the correct tracks. Grouping a disc with no title (`0;//…`) has not been tried on hardware yet.
+
+## 1.3.0 hardware checks: 2026-11-29 to 2026-12-01
+
+Owner, Linux Mint 22.3, Sony MZ-N910, `main` build of 1.3.0 (Ubuntu 22.04 base, libudev 249.11-0ubuntu3.23):
+
+- Installed over 1.2.0 from the `.deb`; the app reported 1.3.0 and found and controlled the recorder over USB.
+- Deleting all 20 tracks of a grouped disc with the old one-at-a-time group updates: every step exited 0 and was verified; about 100 s in total (Diagnostics report).
+- With the faster grouped delete (groups written once at the end) and recording: "Everything worked nicely." Recording, deleting several tracks from a grouped disc and the resulting groups were checked on the recorder.
