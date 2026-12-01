@@ -11,7 +11,7 @@ import json
 import lzma
 import pathlib
 import subprocess
-import urllib.request
+from package_support import fetch as fetch_url
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARCHIVE = 'https://archive.ubuntu.com/ubuntu'
@@ -22,8 +22,7 @@ POCKETS = [RELEASE, f'{RELEASE}-updates', f'{RELEASE}-security']
 
 
 def fetch(url):
-    with urllib.request.urlopen(url, timeout=120) as response:
-        return response.read()
+    return fetch_url(url, 120)
 
 
 def stanzas(text):

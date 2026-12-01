@@ -4,8 +4,17 @@ import json
 from pathlib import Path
 import subprocess
 import tarfile
+import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
+# Ubuntu's archive refuses Python's default "Python-urllib" user agent (HTTP 403).
+USER_AGENT = 'platinum-md-next-build (+https://github.com/kirjolohi69/platinum-md-next)'
+
+
+def fetch(url, timeout):
+    request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read()
 
 
 def verified_commit():
