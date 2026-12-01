@@ -59,4 +59,4 @@ Ask the owner first for: anything that changes recording, disc editing, USB acce
 - After each release: update `pkgver` and `sha256sums` in `packaging/arch/PKGBUILD` to the released `.deb`.
 - When 1.3.0 is published: restore the README download, requirements and tested-with lines from commit f5d831a (`.rpm`, Debian 12+, Ubuntu 22.04+, Mint 21+, Fedora, openSUSE, Arch).
 - Dependabot PRs #2–#7: four patch/minor updates; `actions/checkout` 7 and `actions/setup-node` 7 are majors.
-- The scheduled "Platinum-MD Next check-in" (every 3 days) starts sessions without the repository attached, so it cannot reach GitHub and only sends a failure notification. The owner has to add the repository to it in the scheduled task's settings, or it should be turned off.
+- The scheduled "Platinum-MD Next check-in" (every 3 days) was turned off at the owner's request on 2026-12-01: its sessions started without the repository attached, so it could not reach GitHub. Re-enabling it needs the repository added in the scheduled task's settings first.
