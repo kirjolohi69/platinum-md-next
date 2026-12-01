@@ -55,8 +55,7 @@ Ask the owner first for: anything that changes recording, disc editing, USB acce
 
 - Groups: rename/delete/move on grouped discs is hardware-tested. Creating, renaming and removing groups (disc panel **Group**, group-heading **Rename**/**Ungroup**, and `groupName` when recording) was added for 1.2.0; recording into a new group passed the owner's hardware test. Not yet tried on hardware: grouping a disc with no title (writes `0;//1-3;Name//`, as libnetmd does).
 - "Does my recorder work?" issue form and a compatibility table.
-- 1.3.0 (built on Ubuntu 22.04; .rpm; Arch PKGBUILD; faster grouped deletes) passed the owner's hardware test on 2026-12-01 (install, record, grouped delete) and is ready for the owner to publish.
+- 1.3.0 was published on 2026-12-01 (hardware-tested the same day). The first release build failed because archive.ubuntu.com now refuses Python's default user agent; build downloads go through `package_support.fetch()` since then.
 - After each release: update `pkgver` and `sha256sums` in `packaging/arch/PKGBUILD` to the released `.deb`.
-- When 1.3.0 is published: restore the README download, requirements and tested-with lines from commit f5d831a (`.rpm`, Debian 12+, Ubuntu 22.04+, Mint 21+, Fedora, openSUSE, Arch).
 - Dependabot PRs #2–#7: four patch/minor updates; `actions/checkout` 7 and `actions/setup-node` 7 are majors.
 - The scheduled "Platinum-MD Next check-in" (every 3 days) was turned off at the owner's request on 2026-12-01: its sessions started without the repository attached, so it could not reach GitHub. Re-enabling it needs the repository added in the scheduled task's settings first.
