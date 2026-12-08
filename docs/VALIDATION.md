@@ -204,3 +204,7 @@ Owner, Linux Mint 22.3, Sony MZ-N910, `main` build of 1.3.0 (Ubuntu 22.04 base, 
 - Installed over 1.2.0 from the `.deb`; the app reported 1.3.0 and found and controlled the recorder over USB.
 - Deleting all 20 tracks of a grouped disc with the old one-at-a-time group updates: every step exited 0 and was verified; about 100 s in total (Diagnostics report).
 - With the faster grouped delete (groups written once at the end) and recording: "Everything worked nicely." Recording, deleting several tracks from a grouped disc and the resulting groups were checked on the recorder.
+
+## 1.3.0 on Arch Linux: 2026-12-08
+
+Owner, own Arch Linux system, no recorder attached: built and installed `platinum-md-next-bin` from `packaging/arch/PKGBUILD` with `makepkg -si` (released 1.3.0 `.deb`); the app opened normally from the desktop. First desktop launch on Arch; GitHub Actions only checks installation and libraries there.
