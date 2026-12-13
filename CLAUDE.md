@@ -1,6 +1,6 @@
-# Platinum-MD Next: notes for Claude
+# Platinum-MD Next: project notes
 
-Read this first. It is the project's memory between sessions.
+Read this first. It is the project's memory between sessions (handed off from Claude to Gemini on 2026-12-13).
 
 ## The project
 
@@ -25,8 +25,7 @@ Decisions already made (do not reopen without the owner asking):
 ## Checks
 
 - Fast, run before every push: `npm test` and `npm run build`.
-- Full (native build, `.deb`/`.rpm`, install, sandboxed desktop smoke test, then `scripts/test-distro.sh` installing on Debian 12/13, Ubuntu 22.04/24.04, Fedora, openSUSE Tumbleweed/Leap and Arch) runs in GitHub Actions on every push and PR. Only merge when it is green. In Claude's container, Debian/Fedora/openSUSE/Arch package servers are blocked (Ubuntu's work); container images come from `mirror.gcr.io` (Docker Hub rate-limits).
-- The desktop smoke test hangs in Claude's cloud container (it works on GitHub). To check UI behaviour locally, launch Electron under `xvfb-run` with a small harness script instead of `PLATINUM_SMOKE_TEST`.
+- Full (native build, `.deb`/`.rpm`, install, sandboxed desktop smoke test, then `scripts/test-distro.sh` installing on Debian 12/13, Ubuntu 22.04/24.04, Fedora, openSUSE Tumbleweed/Leap and Arch) runs in GitHub Actions on every push and PR. Only merge when it is green. Container images in CI come from `mirror.gcr.io` (Docker Hub rate-limits).
 - Nobody but the owner can test with a real recorder. Say clearly what was and wasn't tested.
 
 ## Safety rules (the app must never damage a user's MiniDisc)
@@ -39,15 +38,14 @@ Decisions already made (do not reopen without the owner asking):
 
 ## Workflow
 
-- Work on a branch, open a PR to `main`, merge once Actions is green. The owner has authorized merging. Releases are published by the owner (see `docs/PUBLISHING.md`); publishing builds the tag and attaches the `.deb`.
+- Work on a branch, open a PR to `main`, merge once Actions is green. The owner has authorized merging. Releases are published by the owner (see `docs/PUBLISHING.md`); publishing builds the tag and attaches the `.deb` and `.rpm`.
 - New version: bump `package.json` + `package-lock.json` (`npm version X --no-git-tag-version`), the fallback in `ui/App.vue`, `docs/INSTALL.md`; write `docs/RELEASE_X.md`, add it to the top of `docs/CHANGELOG.md`, and point `releaseNotes` in `package.json` at it. Keep `debianEpoch: 1`.
 - The README's user-facing parts (download, requirements, tested-with) describe the **latest published release**, never unreleased work. Prepare such changes, and apply them right after the owner publishes.
-- Claude's cloud environment cannot delete remote branches; ask the owner, or rely on the repo's auto-delete setting.
-- Public comments on GitHub are visible to everyone: be friendly, short, and end them with the Claude Code attribution footer.
+- Public comments on GitHub are visible to everyone: be friendly and short.
 
 ## Autonomy (agreed with the owner)
 
-On its own, Claude may: triage and label new Issues and reply to them; fix bugs in a PR and merge it when green; merge Dependabot patch/minor updates when green.
+On its own, the assistant may: triage and label new Issues and reply to them; fix bugs in a PR and merge it when green; merge Dependabot patch/minor updates when green.
 
 Ask the owner first for: anything that changes recording, disc editing, USB access or the native helper; new features; major-version dependency updates (including GitHub Actions); releases.
 
@@ -57,5 +55,5 @@ Ask the owner first for: anything that changes recording, disc editing, USB acce
 - "Does my recorder work?" issue form and a compatibility table.
 - 1.3.0 was published on 2026-12-01 (hardware-tested the same day). The first release build failed because archive.ubuntu.com now refuses Python's default user agent; build downloads go through `package_support.fetch()` since then.
 - After each release: update `pkgver` and `sha256sums` in `packaging/arch/PKGBUILD` to the released `.deb`.
-- Dependabot PRs #2–#7: four patch/minor updates; `actions/checkout` 7 and `actions/setup-node` 7 are majors.
-- The scheduled "Platinum-MD Next check-in" (every 3 days) was turned off at the owner's request on 2026-12-01: its sessions started without the repository attached, so it could not reach GitHub. Re-enabling it needs the repository added in the scheduled task's settings first.
+- Major Dependabot PRs awaiting owner approval: `#2` (`actions/checkout` 7), `#35` (`actions/setup-node` 7), `#42` (`electron` 45).
+- Previous scheduled check-in task was turned off at the owner's request on 2026-12-01.
