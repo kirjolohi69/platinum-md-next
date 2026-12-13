@@ -10,7 +10,7 @@ import pathlib
 import platform
 import shutil
 import subprocess
-import urllib.request
+from package_support import fetch
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 lock = json.loads((ROOT / 'packaging/native/linux-runtime.json').read_text())
@@ -25,8 +25,7 @@ for folder in (cache, extracted, stage / 'lib', stage / 'licenses', stage / 'sou
 def download(url, digest, destination):
     if destination.exists() and hashlib.sha256(destination.read_bytes()).hexdigest() == digest:
         return
-    with urllib.request.urlopen(url, timeout=90) as response:
-        data = response.read()
+    data = fetch(url, 90)
     if hashlib.sha256(data).hexdigest() != digest:
         raise RuntimeError('Checksum mismatch: ' + url)
     destination.write_bytes(data)

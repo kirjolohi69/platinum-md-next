@@ -104,7 +104,7 @@ test('grouped discs report their groups and can be edited', async () => {
     recordedTime: disc.recordedTime, tracks: disc.tracks })).groupsEditable, false);
 });
 
-test('deleting from a grouped disc rewrites and verifies the groups after each track', async () => {
+test('deleting from a grouped disc verifies each track, then rewrites the groups once', async () => {
   const { service, state } = tomPetty();
   await service.connect();
   let detail;
@@ -112,10 +112,11 @@ test('deleting from a grouped disc rewrites and verifies the groups after each t
     async (_m, text) => { detail = text; return true; });
   assert.match(detail, /also be removed[\s\S]*Single/);
   assert.equal(state.raw, '0;Tom Petty//1-2;Early//3-4;Late//');
-  assert.deepEqual(settitles(state), ['0;Tom Petty//1-3;Early//4-5;Late//', '0;Tom Petty//1-2;Early//3-4;Late//']);
+  assert.deepEqual(settitles(state), ['0;Tom Petty//1-2;Early//3-4;Late//']);
   assert.deepEqual(service.disc.groups.map(x => [x.name, x.start, x.end]), [['Early', 0, 1], ['Late', 2, 3]]);
-  // Each delete is followed by its own verified group update.
-  assert.deepEqual(state.calls.filter(c => c[0] !== '-v').map(c => c[0]), ['delete', 'settitle', 'delete', 'settitle']);
+  // Every delete is read back before the next; the groups are written once.
+  assert.deepEqual(state.calls.map(c => c[0]).slice(-6), ['delete', '-v', 'delete', '-v', 'settitle', '-v']);
+  assert.ok(service.logs.some(e => e.event === 'group-delete-plan' && e.after === '0;Tom Petty//1-2;Early//3-4;Late//'));
 });
 
 test('moving and renaming on a grouped disc keep the groups', async () => {
@@ -156,8 +157,8 @@ test('a group update that does not read back correctly stops with an explanation
   state.meddle = (s, args) => { if (args[0] === 'settitle') s.raw = '0;Tom Petty//1-3;Early//'; };
   await assert.rejects(service.edit({ action: 'deleteTracks', revision: service.disc.revision, tracks: [5, 0] }, async () => true),
     /could not be saved and verified/);
-  // The first deletion's group update failed, so the second track was not deleted.
-  assert.equal(state.calls.filter(c => c[0] === 'delete').length, 1);
+  assert.equal(state.calls.filter(c => c[0] === 'delete').length, 2);
+  assert.equal(settitles(state).length, 1);
   assert.ok(service.logs.some(entry => entry.event === 'group-title-write' && entry.before.includes('4;Single')));
 });
 
@@ -237,7 +238,7 @@ test('a change the recorder made despite a late reply is confirmed, never repeat
   const { service, state } = tomPetty();
   await service.connect();
   let writes = 0;
-  state.lateReply = args => args[0] === 'settitle' && ++writes === 3 ? 1 : 0;
+  state.lateReply = args => args[0] === 'settitle' && ++writes === 1 ? 1 : 0;
   await service.edit({ action: 'deleteTracks', revision: service.disc.revision, tracks: [0, 1, 2, 3, 4, 5] }, async () => true);
   assert.equal(state.tracks.length, 0);
   assert.equal(state.raw, '0;Tom Petty//');
@@ -251,6 +252,31 @@ test('a change the recorder made despite a late reply is confirmed, never repeat
   await assert.rejects(other.service.edit({ action: 'deleteTracks', revision: other.service.disc.revision, tracks: [0] }, async () => true),
     /failed/);
   assert.equal(other.state.tracks.length, 6);
+});
+
+test('if a later deletion fails, the groups are updated for the tracks already deleted', async () => {
+  const { service, state } = tomPetty();
+  await service.connect();
+  let deletes = 0;
+  state.fail = args => args[0] === 'delete' && ++deletes === 2 ? 1 : 0;
+  await assert.rejects(service.edit({ action: 'deleteTracks', revision: service.disc.revision, tracks: [5, 0] }, async () => true),
+    /groups were updated for the 1 track\(s\) already deleted/);
+  assert.equal(state.tracks.length, 5);
+  assert.equal(state.raw, '0;Tom Petty//1-3;Early//4;Single//5;Late//');
+  assert.equal(state.calls.filter(c => c[0] === 'delete').length, 2);
+});
+
+test('if the disc no longer reads back as expected after a failure, the groups are left alone', async () => {
+  const { service, state } = tomPetty();
+  await service.connect();
+  // The second delete reports an error and the disc then shows an extra track missing.
+  let deletes = 0;
+  state.meddle = (s, args) => { if (args[0] === 'delete' && ++deletes === 2) s.tracks.pop(); };
+  state.lateReply = args => args[0] === 'delete' && deletes === 2 ? 1 : 0;
+  await assert.rejects(service.edit({ action: 'deleteTracks', revision: service.disc.revision, tracks: [5, 0] }, async () => true),
+    /groups were not updated[\s\S]*Diagnostics/);
+  assert.deepEqual(settitles(state), []);
+  assert.ok(service.logs.some(e => e.event === 'group-delete-plan'));
 });
 
 test('new groups cover free runs of tracks and are kept in track order', () => {
