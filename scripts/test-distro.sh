@@ -10,6 +10,13 @@ deb="$(ls "$project_dir"/release/Platinum-MD-Next-*-linux-amd64.deb)"
 rpm="$(ls "$project_dir"/release/Platinum-MD-Next-*-linux-x86_64.rpm)"
 setup="${PLATINUM_TEST_SETUP:-}"
 
+# The image mirror refuses requests when too many builds pull at once; wait and try again.
+for attempt in 1 2 3 4 5; do
+  docker pull -q "$image" >/dev/null && break
+  [ "$attempt" = 5 ] && { echo "Could not download $image"; exit 1; }
+  sleep $((attempt * 20))
+done
+
 docker run --rm -i -e DEBIAN_FRONTEND=noninteractive ${PLATINUM_DOCKER_ARGS:-} \
   -v "$deb:/pkg/app.deb:ro" -v "$rpm:/pkg/app.rpm:ro" -v "$project_dir/packaging/arch:/pkg/arch:ro" \
   ${setup:+-v "$setup:/pkg/setup.sh:ro"} "$image" bash -s <<'EOF'

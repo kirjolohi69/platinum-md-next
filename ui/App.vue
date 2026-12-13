@@ -28,6 +28,7 @@ watch(() => recordingStage.value?.key ?? recordingStage.value?.name, stage => {
 const message = ref('Connect your NetMD recorder to get started.'), error = ref(''), connectionError = ref('');
 const diagnostics = ref(false), logs = ref([]), editor = ref(null), editValue = ref(''), dragging = ref(false);
 const cdDialog = ref(null), cdDrives = ref([]), cdDevice = ref(''), audioCd = ref(null), cdError = ref('');
+const cdAvailable = computed(() => audioCd.value?.tracks.filter(t => !t.unavailable) || []);
 const cdSelection = computed(() => audioCd.value?.tracks.filter(t => t.selected) || []);
 const cdMatches = ref([]), cdRelease = ref(''), lookupBusy = ref(false), lookupMessage = ref('');
 const automaticLookup = ref(true), useAlbumTitle = ref(true), useGroup = ref(false), groupName = ref('');
@@ -175,10 +176,14 @@ function edit(type, track = null, group = null) {
 }
 const editorHeading = type => ({ moveTrack: 'Move track', createGroup: 'New group', renameGroup: 'Rename group' })[type] || 'Edit title';
 async function saveEdit() {
-  const { type, track } = editor.value;
+  const { type, track, group } = editor.value;
   if (type === 'localTitle') {
     const item = files.value.find(f => f.id === track.id);
     if (item) item.title = editValue.value;
+    editor.value = null;
+    return;
+  }
+  if (!disc.value || (type === 'createGroup' && !groupSelection.value)) {
     editor.value = null;
     return;
   }
@@ -186,7 +191,7 @@ async function saveEdit() {
   if (track) request.track = track.no;
   if (type === 'moveTrack') request.to = Number(editValue.value) - 1;
   if (type === 'createGroup') request.tracks = [...groupSelection.value];
-  if (type === 'renameGroup') request.group = disc.value.groups.indexOf(editor.value.group);
+  if (type === 'renameGroup') request.group = disc.value.groups.indexOf(group);
   editor.value = null;
   await perform(() => api.edit(request));
 }
@@ -215,7 +220,7 @@ onMounted(async () => {
   systemTheme.addEventListener('change', refreshAppearance);
   if (!api) { error.value = 'Open this app using the Platinum-MD Next desktop launcher.'; return; }
   unsubscribe = api.onEvent(({ type, value }) => {
-    if (type === 'disc') { disc.value = value; selected.value = []; }
+    if (type === 'disc') { disc.value = value; selected.value = []; if (editor.value && editor.value.type !== 'localTitle') editor.value = null; }
     if (type === 'media-state') mediaState.value = value;
     if (type === 'devices') devices.value = value;
     if (type === 'log') { logs.value.push(value); if (logs.value.length > 1000) logs.value.shift(); }
@@ -317,7 +322,7 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
         <div class="cd-lookup-heading"><p class="hint" role="status">{{ lookupMessage || 'Album information is optional.' }}</p><button :disabled="busy || lookupBusy" @click="lookupCd(true)">{{ lookupBusy ? 'Looking up…' : 'Look up album' }}</button></div>
         <label v-if="cdMatches.length" class="cd-album-picker" for="cd-album">Album / edition<select id="cd-album" v-model="cdRelease" :disabled="busy || lookupBusy"><option value="">Continue without album names</option><option v-for="album in cdMatches" :key="album.id" :value="album.id">{{ albumOption(album) }}</option></select></label>
         <div v-if="chosenAlbum" class="cd-album-summary"><strong>{{ chosenAlbum.album }}</strong><span>{{ chosenAlbum.artist }}</span><small v-if="!chosenAlbum.exact">Possible match — check the track names before adding.</small></div>
-        <div class="list-bar"><label><input type="checkbox" :disabled="busy" :checked="cdSelection.length === audioCd.tracks.filter(t => !t.unavailable).length" @change="audioCd.tracks.forEach(t => t.selected = !t.unavailable && $event.target.checked)"> Select all</label><span>{{ cdSelection.length }} selected</span></div>
+        <div class="list-bar"><label><input type="checkbox" :disabled="busy || !cdAvailable.length" :checked="cdAvailable.length > 0 && cdSelection.length === cdAvailable.length" @change="audioCd.tracks.forEach(t => t.selected = !t.unavailable && $event.target.checked)"> Select all</label><span>{{ cdSelection.length }} selected</span></div>
         <div class="cd-track-list"><label v-for="track in audioCd.tracks" :key="track.number" class="cd-track"><input v-model="track.selected" type="checkbox" :disabled="busy || !!track.unavailable"><span>{{ cdTrackName(track) }}<small v-if="cdTrackArtist(track)">{{ cdTrackArtist(track) }}</small><small v-if="track.unavailable">{{ track.unavailable }}</small></span><time>{{ time(track.duration) }}</time></label></div>
         <p class="hint">MusicBrainz receives the CD's track timings, never your audio files. Found albums are saved on this computer. Names can be edited in the queue; accents are simplified for the recorder.</p>
       </template>
@@ -342,7 +347,7 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
       <div class="appearance-footer"><p class="hint" role="status">{{ appearanceSaved ? 'Your choice is remembered on this computer.' : 'Applied for now. Your choice could not be saved on this computer.' }}</p><button class="text-button" @click="appearance = { ...defaultAppearance }">Reset appearance</button></div>
     </dialog>
 
-    <div v-if="editor" class="modal-backdrop" @keydown.esc="editor = null"><form class="dialog editor" role="dialog" aria-modal="true" aria-labelledby="edit-heading" @submit.prevent="saveEdit"><h2 id="edit-heading">{{ editorHeading(editor.type) }}</h2><p v-if="editor.type === 'createGroup'" class="hint">{{ groupSelection.length === 1 ? `Track ${groupSelection[0] + 1}` : `Tracks ${groupSelection[0] + 1}–${groupSelection.at(-1) + 1}` }} will be grouped. The tracks themselves are not changed.</p><label for="edit-field">{{ editor.type === 'moveTrack' ? 'New position' : ['createGroup', 'renameGroup'].includes(editor.type) ? 'Group name (basic Latin characters)' : 'Title (basic Latin characters)' }}</label><input id="edit-field" v-model="editValue" autofocus required :type="editor.type === 'moveTrack' ? 'number' : 'text'" :min="1" :max="disc?.tracks.length" maxlength="120"><p v-if="editor.type !== 'moveTrack'" class="hint">Accents are simplified for older NetMD displays.</p><div class="dialog-actions"><button type="button" @click="editor = null">Cancel</button><button class="primary" type="submit">Save</button></div></form></div>
+    <div v-if="editor" class="modal-backdrop" @keydown.esc="editor = null"><form class="dialog editor" role="dialog" aria-modal="true" aria-labelledby="edit-heading" @submit.prevent="saveEdit"><h2 id="edit-heading">{{ editorHeading(editor.type) }}</h2><p v-if="editor.type === 'createGroup' && groupSelection" class="hint">{{ groupSelection.length === 1 ? `Track ${groupSelection[0] + 1}` : `Tracks ${groupSelection[0] + 1}–${groupSelection.at(-1) + 1}` }} will be grouped. The tracks themselves are not changed.</p><label for="edit-field">{{ editor.type === 'moveTrack' ? 'New position' : ['createGroup', 'renameGroup'].includes(editor.type) ? 'Group name (basic Latin characters)' : 'Title (basic Latin characters)' }}</label><input id="edit-field" v-model="editValue" autofocus required :type="editor.type === 'moveTrack' ? 'number' : 'text'" :min="1" :max="disc?.tracks.length" maxlength="120"><p v-if="editor.type !== 'moveTrack'" class="hint">Accents are simplified for older NetMD displays.</p><div class="dialog-actions"><button type="button" @click="editor = null">Cancel</button><button class="primary" type="submit">Save</button></div></form></div>
 
     <div v-if="diagnostics" class="modal-backdrop" @keydown.esc="diagnostics = false"><section class="dialog diagnostics" role="dialog" aria-modal="true" aria-labelledby="diagnostics-heading"><div class="panel-heading"><div><p class="eyebrow">CONNECTION HELP</p><h2 id="diagnostics-heading">Diagnostics</h2></div><button aria-label="Close diagnostics" @click="diagnostics = false">Close</button></div><p>Connect your recorder with a disc inserted and close other MiniDisc apps. Retry once, then save this report if it still fails.</p><p v-if="devices.length && !devices[0].writable" class="error-message">USB access is blocked. Ask an administrator to install the included NetMD USB rule once. Run the app from your normal account.</p><div class="device-details"><strong>{{ devices[0]?.model || 'No recorder detected' }}</strong><span>{{ devices[0]?.id || 'USB device not present' }}</span><span>{{ devices[0]?.writable ? 'USB read/write access available' : 'USB access not confirmed' }}</span></div><pre tabindex="0">{{ logText || 'No diagnostic events yet.' }}</pre><div class="dialog-actions"><span class="hint">Reports may include music titles and local file paths.</span><button class="primary" @click="saveReport">Save report</button></div></section></div>
   </div>
