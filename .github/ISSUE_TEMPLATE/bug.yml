@@ -1,5 +1,5 @@
-name: Alpha test result or bug
-description: Report a connection, recording or installation result
+name: Bug report
+description: Report a problem with installing, connecting, or recording
 body:
   - type: input
     id: environment
@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: App version and package
-      placeholder: 2.0.0-alpha.1, deb / AppImage / portable / connection test
+      placeholder: 1.3.0, .deb / .rpm / Arch
     validations:
       required: true
   - type: input
