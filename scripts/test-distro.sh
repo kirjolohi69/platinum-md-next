@@ -19,10 +19,18 @@ done
 
 docker run --rm -i -e DEBIAN_FRONTEND=noninteractive ${PLATINUM_DOCKER_ARGS:-} \
   -v "$deb:/pkg/app.deb:ro" -v "$rpm:/pkg/app.rpm:ro" -v "$project_dir/packaging/arch:/pkg/arch:ro" \
+  -v "$project_dir/packaging/nix:/pkg/nix:ro" -v "$project_dir/flake.nix:/pkg/flake.nix:ro" \
   ${setup:+-v "$setup:/pkg/setup.sh:ro"} "$image" bash -s <<'EOF'
 set -euo pipefail
 [ -f /pkg/setup.sh ] && . /pkg/setup.sh
-. /etc/os-release
+if [ -f /etc/os-release ]; then
+  . /etc/os-release
+elif command -v nix >/dev/null 2>&1; then
+  ID=nixos
+  PRETTY_NAME="Nix (NixOS)"
+else
+  echo "Cannot identify container distribution"; exit 1
+fi
 echo "== Installing on $PRETTY_NAME"
 case "$ID ${ID_LIKE:-}" in
   *debian*|*ubuntu*)
@@ -48,6 +56,38 @@ case "$ID ${ID_LIKE:-}" in
       -e "s|^pkgver=.*|pkgver=0.0.0|" PKGBUILD
     sudo -u builder makepkg -si --noconfirm >/tmp/install.log 2>&1 || { tail -30 /tmp/install.log; exit 1; }
     remove() { pacman -R --noconfirm platinum-md-next-bin >/dev/null; } ;;
+  *nixos*)
+    nix_flags=(--extra-experimental-features 'nix-command flakes' --option sandbox false)
+    mkdir -p /tmp/flake/packaging/nix
+    cp /pkg/flake.nix /tmp/flake/flake.nix
+    cp /pkg/nix/* /tmp/flake/packaging/nix/
+    nix "${nix_flags[@]}" flake show path:/tmp/flake >/dev/null
+    out="$(nix "${nix_flags[@]}" build --no-link --print-out-paths --impure --expr '
+      let
+        flake = builtins.getFlake "path:/tmp/flake";
+        pkgs = import flake.inputs.nixpkgs { system = "x86_64-linux"; };
+      in pkgs.callPackage /tmp/flake/packaging/nix/package.nix {
+        debSrc = /pkg/app.deb;
+        version = "0.0.0";
+      }
+    ')"
+    glibc_bin="$(nix "${nix_flags[@]}" build --no-link --print-out-paths --impure --expr '
+      (import (builtins.getFlake "path:/tmp/flake").inputs.nixpkgs { system = "x86_64-linux"; }).glibc.bin
+    ')"
+    test -x "$out/bin/platinum-md-next"
+    test -f "$out/share/applications/platinum-md-next.desktop"
+    test -f "$out/lib/udev/rules.d/70-platinum-md-next.rules"
+    app="$out/lib/platinum-md-next"
+    missing="$("$glibc_bin/bin/ldd" "$app/platinum-md-next" | grep 'not found' || true)"
+    [ -z "$missing" ] || { echo "Missing desktop libraries:"; echo "$missing"; exit 1; }
+    export LD_LIBRARY_PATH="$app/resources/native/lib" LC_ALL=C
+    for helper in 'netmdcli help' 'ffmpeg -version' 'ffprobe -version' 'atracdenc -h' 'cdparanoia -V'; do
+      set -- $helper
+      "$app/resources/native/bin/$1" "${@:2}" >/dev/null 2>&1 || { echo "Helper failed: $helper"; "$app/resources/native/bin/$1" "${@:2}" 2>&1 | tail -5; exit 1; }
+    done
+    echo "App and helpers: all libraries found"
+    echo "== Passed on $PRETTY_NAME"
+    exit 0 ;;
   *) echo "Unsupported test image: $ID"; exit 1 ;;
 esac
 
