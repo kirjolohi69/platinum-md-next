@@ -38,16 +38,18 @@ Decisions already made (do not reopen without the owner asking):
 
 ## Workflow
 
-- Work on a branch, open a PR to `main`, merge once Actions is green. The owner has authorized merging. Releases are published by the owner (or by the assistant when asked; see `docs/PUBLISHING.md`); publishing builds the tag and attaches the `.deb`, `.rpm` and `.flatpak`.
+- Work on a branch, open a PR to `main`, merge once Actions is green. The owner has authorized full repository management, including merging and publishing releases (see `docs/PUBLISHING.md`); publishing builds the tag and attaches the `.deb`, `.rpm` and `.flatpak`.
 - New version: bump `package.json` + `package-lock.json` (`npm version X --no-git-tag-version`), the fallback in `ui/App.vue`, `docs/INSTALL.md`, and the release entry in `packaging/flatpak/io.github.kirjolohi69.PlatinumMdNext.metainfo.xml`; write `docs/RELEASE_X.md`, add it to the top of `docs/CHANGELOG.md`, and point `releaseNotes` in `package.json` at it. Keep `debianEpoch: 1`.
-- The README's user-facing parts (download, requirements, tested-with) describe the **latest published release**, never unreleased work. Prepare such changes, and apply them right after the owner publishes.
+- The README's user-facing parts (download, requirements, tested-with) describe the **latest published release**, never unreleased work. Apply README updates right after publishing a release (and update `packaging/arch/PKGBUILD`, `packaging/nix/package.nix`, and `packaging/gentoo/` to the released `.deb` checksums).
 - Public comments on GitHub are visible to everyone: be friendly and short.
 
-## Autonomy (agreed with the owner)
+## Autonomy (agreed with the owner, updated 2026-12-14)
 
-On its own, the assistant may: triage and label new Issues and reply to them; fix bugs in a PR and merge it when green; merge Dependabot patch/minor updates when green.
+The owner has granted permission to fully manage the repository, including: triaging, labeling and replying to Issues; fixing bugs and adding improvements or packaging support in PRs; merging green PRs and dependency updates (including GitHub Actions and major updates once verified); and publishing new GitHub Releases along with post-release updates.
 
-Ask the owner first for: anything that changes recording, disc editing, USB access or the native helper; new features; major-version dependency updates (including GitHub Actions); releases.
+Still ask the owner first for:
+- **Real-hardware testing** before publishing any release that changes recording, disc editing, USB access, the native helper, or major desktop-runtime upgrades (such as an Electron major version bump). Tell the owner clearly what to test on a spare MiniDisc and wait for confirmation.
+- Reopening decided project boundaries (Linux-only, no Hi-MD, AI disclaimer in README, LICENSE copyright lines, and never publishing the owner's full name or private email).
 
 ## Open work
 
@@ -55,5 +57,5 @@ Ask the owner first for: anything that changes recording, disc editing, USB acce
 - "Does my recorder work?" issue form and a compatibility table.
 - 1.3.0 was published on 2026-12-01 (hardware-tested the same day). The first release build failed because archive.ubuntu.com now refuses Python's default user agent; build downloads go through `package_support.fetch()` since then.
 - After each release: update `pkgver` + `sha256sums` in `packaging/arch/PKGBUILD`, `version` + `sha256` in `packaging/nix/package.nix`, and the ebuild version + `Manifest` in `packaging/gentoo/media-sound/platinum-md-next-bin/` to the released `.deb`. On the next release (first with `.flatpak` attached), also add `.flatpak` to `README.md`'s Download line.
-- Major Dependabot PRs awaiting owner approval: `#2` (`actions/checkout` 7), `#35` (`actions/setup-node` 7), `#42` (`electron` 45).
+- Open major Dependabot PRs: `#2` (`actions/checkout` 7), `#35` (`actions/setup-node` 7), `#42` (`electron` 45 — test on Linux Mint desktop before releasing with it).
 - Previous scheduled check-in task was turned off at the owner's request on 2026-12-01.
