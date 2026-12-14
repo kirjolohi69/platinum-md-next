@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.kirjolohi69.PlatinumMdNext</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Platinum-MD Next</name>
+  <summary>Record music to NetMD MiniDisc recorders from Linux</summary>
+  <description>
+    <p>
+      Platinum-MD Next is a Linux desktop application for recording audio files
+      and audio CDs to NetMD MiniDisc recorders in SP, LP2, or LP4 mode,
+      organizing tracks and groups, and controlling playback.
+    </p>
+    <p>
+      Because Flatpak cannot install system udev rules automatically, install
+      the included NetMD USB rule on the host once and reconnect your recorder.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.kirjolohi69.PlatinumMdNext.desktop</launchable>
+  <url type="homepage">https://github.com/kirjolohi69/platinum-md-next</url>
+  <url type="bugtracker">https://github.com/kirjolohi69/platinum-md-next/issues</url>
+  <developer id="io.github.kirjolohi69">
+    <name>Platinum-MD Next contributors</name>
+  </developer>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Recording a CD album into a new group on a Sony MZ-N910</caption>
+      <image>https://raw.githubusercontent.com/kirjolohi69/platinum-md-next/main/docs/screenshot.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="1.3.0" date="2026-12-01" />
+  </releases>
+</component>
