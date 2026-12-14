@@ -30,12 +30,13 @@ Publishing starts a build of that exact tag. When it finishes (usually under an 
 | --- | --- |
 | `Platinum-MD-Next-<version>-linux-amd64.deb` | Installer for Debian, Ubuntu, Mint and similar |
 | `Platinum-MD-Next-<version>-linux-x86_64.rpm` | Installer for Fedora and openSUSE |
+| `Platinum-MD-Next-<version>-linux-x86_64.flatpak` | Single-file Flatpak bundle (needs a one-time host USB rule) |
 | `Platinum-MD-Next-source.tar.gz` | Source of this exact build |
 | `SHA256SUMS` | Checksums of the attached files |
 
-Before attaching anything, the workflow installs both packages on Debian, Ubuntu, Fedora, openSUSE and Arch Linux; if any of those checks fails, nothing is attached.
+Before attaching anything, the workflow installs and checks the packages on Debian, Ubuntu, Fedora, openSUSE, Arch Linux, NixOS, Gentoo and Flatpak; if any of those checks fails, nothing is attached.
 
-**After publishing:** ask the coding assistant to update the Arch Linux recipe (`packaging/arch/PKGBUILD`) to the new version. It needs the checksum of the released `.deb`, which only exists once the release is built.
+**After publishing:** ask the coding assistant to update the Arch (`packaging/arch/PKGBUILD`), NixOS (`packaging/nix/package.nix`) and Gentoo (`packaging/gentoo/`) recipes to the new version. They need the checksums of the released `.deb`, which only exist once the release is built.
 
 The **Source code (zip / tar.gz)** links GitHub adds by itself are for developers and do not install anything. The README's download link always opens the newest release.
 

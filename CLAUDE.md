@@ -9,8 +9,8 @@ Linux desktop app (Electron + Vue) for recording music to NetMD MiniDisc recorde
 Decisions already made (do not reopen without the owner asking):
 - **Linux only.** No Windows/macOS ports (Web MiniDisc Pro already serves those users).
 - **No Hi-MD.** Neither the owner nor the family member has Hi-MD hardware.
-- Broad Linux support through distro packages rather than an AppImage: `.deb` (Debian 12+, Ubuntu 22.04+, Mint 21+) and `.rpm` (Fedora, openSUSE) since 1.3.0, plus `packaging/arch/PKGBUILD` (repackages the release `.deb`). Not on the AUR yet: the owner has no AUR account (new registrations were closed); publish there once they can.
-- README first line is the owner's AI disclaimer; keep it exactly. LICENSE keeps both copyright lines (Gavin Benda 2019; `kirjolohi69 (Roope K.)` 2026). Never add the owner's full name or email anywhere.
+- Broad Linux support through distro packages plus Flatpak rather than an AppImage: `.deb` (Debian 12+, Ubuntu 22.04+, Mint 21+), `.rpm` (Fedora, openSUSE), `.flatpak` (`packaging/flatpak/`, attached starting with the next release; requires a one-time host udev rule), `packaging/arch/PKGBUILD`, `flake.nix` + `packaging/nix/package.nix` (NixOS, with `nixosModules.default` for udev rules), and `packaging/gentoo/` (Gentoo glibc `-bin` ebuild). Not on the AUR yet: the owner has no AUR account (new registrations were closed); publish there once they can.
+- README first line is the owner's AI disclaimer (centered); keep the wording exact. LICENSE keeps both copyright lines (Gavin Benda 2019; `kirjolohi69 (Roope K.)` 2026). Never add the owner's full name or email anywhere.
 
 ## Layout
 
@@ -18,14 +18,14 @@ Decisions already made (do not reopen without the owner asking):
 - Recording (`upload()` in `service.cjs`) is a pipeline: CD reads/file conversions run one at a time and at most one track ahead of the track being sent; encoding overlaps the next read; check-disc, send and verify stay strictly sequential. Stop or any error aborts background work (AbortSignal) and leaves unsent tracks queued.
 - `ui/` Vue 3 interface (`App.vue`), built by Vite into `dist/ui/`.
 - `app/preload.cjs` is the only bridge to the sandboxed page; `main.cjs` validates IPC senders and inputs.
-- Everything is built on **Ubuntu 22.04** (glibc 2.35), the oldest supported system; `package-deb.py` fails if any bundled program needs a newer glibc/libstdc++. Native helpers (`netmdcli`, `ffmpeg`, `atracdenc`, `cdparanoia`) are built from pinned sources in `packaging/native/` by `scripts/build-native.sh`; their bundled libraries are pinned jammy packages in `linux-runtime.json` (regenerate with `scripts/resolve-runtime.py` after security updates; Ubuntu deletes superseded update versions, so the build fails with a 404 in `fetch-runtime.py` until it is rerun). `package-rpm.py` turns the finished `.deb` into the `.rpm`. `netmdcli` comes from linux-minidisc plus `packaging/native/netmd-diagnostics.patch` (apply with `patch -p1`, not `git apply`).
+- Everything is built on **Ubuntu 22.04** (glibc 2.35), the oldest supported system; `package-deb.py` fails if any bundled program needs a newer glibc/libstdc++. Native helpers (`netmdcli`, `ffmpeg`, `atracdenc`, `cdparanoia`) are built from pinned sources in `packaging/native/` by `scripts/build-native.sh`; their bundled libraries are pinned jammy packages in `linux-runtime.json` (regenerate with `scripts/resolve-runtime.py` after security updates; Ubuntu deletes superseded update versions, so the build fails with a 404 in `fetch-runtime.py` until it is rerun). `package-rpm.py` and `package-flatpak.py` turn the finished `.deb` into `.rpm` and `.flatpak`. `netmdcli` comes from linux-minidisc plus `packaging/native/netmd-diagnostics.patch` (apply with `patch -p1`, not `git apply`).
 - `test/modern/*.test.cjs` is the Node test suite; `test/native/` holds the C protocol tests.
 - `docs/`: `CHANGELOG.md`, `RELEASE_<version>.md`, `INSTALL.md`, `PUBLISHING.md`, `VALIDATION.md` (hardware history), `KNOWN_ISSUES.md`, `CD_METADATA.md`.
 
 ## Checks
 
 - Fast, run before every push: `npm test` and `npm run build`.
-- Full (native build, `.deb`/`.rpm`, install, sandboxed desktop smoke test, then `scripts/test-distro.sh` installing on Debian 12/13, Ubuntu 22.04/24.04, Fedora, openSUSE Tumbleweed/Leap and Arch) runs in GitHub Actions on every push and PR. Only merge when it is green. Container images in CI come from `mirror.gcr.io` (Docker Hub rate-limits).
+- Full (native build, `.deb`/`.rpm`/`.flatpak`, install, sandboxed desktop smoke test on both `.deb` and `.flatpak`, then `scripts/test-distro.sh` installing on Debian 12/13, Ubuntu 22.04/24.04, Fedora, openSUSE Tumbleweed/Leap, Arch, NixOS and Gentoo) runs in GitHub Actions on every push and PR. Only merge when it is green. Container images in CI come from `mirror.gcr.io` (Docker Hub rate-limits).
 - Nobody but the owner can test with a real recorder. Say clearly what was and wasn't tested.
 
 ## Safety rules (the app must never damage a user's MiniDisc)
@@ -38,8 +38,8 @@ Decisions already made (do not reopen without the owner asking):
 
 ## Workflow
 
-- Work on a branch, open a PR to `main`, merge once Actions is green. The owner has authorized merging. Releases are published by the owner (see `docs/PUBLISHING.md`); publishing builds the tag and attaches the `.deb` and `.rpm`.
-- New version: bump `package.json` + `package-lock.json` (`npm version X --no-git-tag-version`), the fallback in `ui/App.vue`, `docs/INSTALL.md`; write `docs/RELEASE_X.md`, add it to the top of `docs/CHANGELOG.md`, and point `releaseNotes` in `package.json` at it. Keep `debianEpoch: 1`.
+- Work on a branch, open a PR to `main`, merge once Actions is green. The owner has authorized merging. Releases are published by the owner (or by the assistant when asked; see `docs/PUBLISHING.md`); publishing builds the tag and attaches the `.deb`, `.rpm` and `.flatpak`.
+- New version: bump `package.json` + `package-lock.json` (`npm version X --no-git-tag-version`), the fallback in `ui/App.vue`, `docs/INSTALL.md`, and the release entry in `packaging/flatpak/io.github.kirjolohi69.PlatinumMdNext.metainfo.xml`; write `docs/RELEASE_X.md`, add it to the top of `docs/CHANGELOG.md`, and point `releaseNotes` in `package.json` at it. Keep `debianEpoch: 1`.
 - The README's user-facing parts (download, requirements, tested-with) describe the **latest published release**, never unreleased work. Prepare such changes, and apply them right after the owner publishes.
 - Public comments on GitHub are visible to everyone: be friendly and short.
 
@@ -54,6 +54,6 @@ Ask the owner first for: anything that changes recording, disc editing, USB acce
 - Groups: rename/delete/move on grouped discs is hardware-tested. Creating, renaming and removing groups (disc panel **Group**, group-heading **Rename**/**Ungroup**, and `groupName` when recording) was added for 1.2.0; recording into a new group passed the owner's hardware test. Not yet tried on hardware: grouping a disc with no title (writes `0;//1-3;Name//`, as libnetmd does).
 - "Does my recorder work?" issue form and a compatibility table.
 - 1.3.0 was published on 2026-12-01 (hardware-tested the same day). The first release build failed because archive.ubuntu.com now refuses Python's default user agent; build downloads go through `package_support.fetch()` since then.
-- After each release: update `pkgver` and `sha256sums` in `packaging/arch/PKGBUILD` to the released `.deb`.
+- After each release: update `pkgver` + `sha256sums` in `packaging/arch/PKGBUILD`, `version` + `sha256` in `packaging/nix/package.nix`, and the ebuild version + `Manifest` in `packaging/gentoo/media-sound/platinum-md-next-bin/` to the released `.deb`. On the next release (first with `.flatpak` attached), also add `.flatpak` to `README.md`'s Download line.
 - Major Dependabot PRs awaiting owner approval: `#2` (`actions/checkout` 7), `#35` (`actions/setup-node` 7), `#42` (`electron` 45).
 - Previous scheduled check-in task was turned off at the owner's request on 2026-12-01.
