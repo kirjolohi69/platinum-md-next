@@ -99,10 +99,65 @@ jobs:
         run: gh run download "$GITHUB_RUN_ID" --name linux-amd64 --dir release
       - run: bash scripts/test-distro.sh '${{ matrix.image }}'
 
+  # Build and test the single-file .flatpak bundle (repackages the finished .deb).
+  flatpak:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download "$GITHUB_RUN_ID" --name linux-amd64 --dir release
+      - name: Install Flatpak tools and runtimes
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder xvfb
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub \
+            org.freedesktop.Platform//25.08 \
+            org.freedesktop.Sdk//25.08 \
+            org.electronjs.Electron2.BaseApp//25.08
+      - name: Build Flatpak bundle
+        run: python3 scripts/package-flatpak.py
+      - name: Install and verify Flatpak bundle
+        run: |
+          flatpak install --user --noninteractive ./release/*.flatpak
+          flatpak run --command=sh io.github.kirjolohi69.PlatinumMdNext -e -c '
+            test -d /sys/bus/usb/devices
+            test -d /sys/class/block
+            test -f /app/share/doc/platinum-md-next/70-platinum-md-next.rules
+            app=/app/platinum-md-next
+            missing="$(ldd "$app/platinum-md-next" | grep "not found" || true)"
+            [ -z "$missing" ] || { echo "Missing desktop libraries:"; echo "$missing"; exit 1; }
+            export LD_LIBRARY_PATH="$app/resources/native/lib" LC_ALL=C
+            for helper in "netmdcli help" "ffmpeg -version" "ffprobe -version" "atracdenc -h" "cdparanoia -V"; do
+              set -- $helper
+              "$app/resources/native/bin/$1" "${@:2}" >/dev/null 2>&1 || { echo "Helper failed: $helper"; "$app/resources/native/bin/$1" "${@:2}" 2>&1 | tail -5; exit 1; }
+            done
+            echo "Flatpak app and helpers: all libraries found"
+          '
+          timeout 45s xvfb-run -a flatpak run --env=PLATINUM_SMOKE_TEST=1 io.github.kirjolohi69.PlatinumMdNext | tee flatpak-smoke.log
+          grep -q 'Desktop smoke test passed' flatpak-smoke.log
+          flatpak uninstall --user --noninteractive io.github.kirjolohi69.PlatinumMdNext
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-flatpak
+          path: release/*.flatpak
+          if-no-files-found: error
+          retention-days: 14
+
   # Publishing a release on GitHub builds that tag and attaches the installers.
   attach-release:
     if: github.event_name == 'release'
-    needs: [linux, distro]
+    needs: [linux, distro, flatpak]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -116,6 +171,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           gh run download "$GITHUB_RUN_ID" --name linux-amd64 --dir release
+          gh run download "$GITHUB_RUN_ID" --name linux-flatpak --dir release
           deb="release/Platinum-MD-Next-${TAG#v}-linux-amd64.deb"
           if [ ! -f "$deb" ]; then
             echo "::error::The release tag $TAG does not match the app version in package.json. Expected $deb."
@@ -123,5 +179,5 @@ jobs:
             exit 1
           fi
           cd release && sha256sum --check --ignore-missing SHA256SUMS
-          sha256sum ./*.deb ./*.rpm ./Platinum-MD-Next-source.tar.gz | sed 's# \./# #' > SHA256SUMS
-          gh release upload "$TAG" ./*.deb ./*.rpm ./Platinum-MD-Next-source.tar.gz SHA256SUMS --clobber
+          sha256sum ./*.deb ./*.rpm ./*.flatpak ./Platinum-MD-Next-source.tar.gz | sed 's# \./# #' > SHA256SUMS
+          gh release upload "$TAG" ./*.deb ./*.rpm ./*.flatpak ./Platinum-MD-Next-source.tar.gz SHA256SUMS --clobber
