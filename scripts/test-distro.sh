@@ -59,10 +59,10 @@ case "$ID ${ID_LIKE:-}" in
   *nixos*)
     nix_flags=(--extra-experimental-features 'nix-command flakes' --option sandbox false)
     mkdir -p /tmp/flake/packaging/nix
-    cp /pkg/flake.nix /tmp/flake/flake.nix
-    cp /pkg/nix/* /tmp/flake/packaging/nix/
     # Avoid GitHub's anonymous API rate limit on CI runners by using NixOS's official channel mirror.
-    sed -i 's|github:NixOS/nixpkgs/nixos-26.11|https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz|' /tmp/flake/flake.nix
+    flake_text="$(</pkg/flake.nix)"
+    printf '%s\n' "${flake_text//github:NixOS\/nixpkgs\/nixos-26.11/https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz}" > /tmp/flake/flake.nix
+    cp /pkg/nix/* /tmp/flake/packaging/nix/
     nix "${nix_flags[@]}" flake show path:/tmp/flake >/dev/null
     out="$(nix "${nix_flags[@]}" build --no-link --print-out-paths --impure --expr '
       let
@@ -80,12 +80,12 @@ case "$ID ${ID_LIKE:-}" in
     test -f "$out/share/applications/platinum-md-next.desktop"
     test -f "$out/lib/udev/rules.d/70-platinum-md-next.rules"
     app="$out/lib/platinum-md-next"
-    missing="$("$glibc_bin/bin/ldd" "$app/platinum-md-next" | grep 'not found' || true)"
-    [ -z "$missing" ] || { echo "Missing desktop libraries:"; echo "$missing"; exit 1; }
+    ldd_out="$("$glibc_bin/bin/ldd" "$app/platinum-md-next")"
+    case "$ldd_out" in *'not found'*) echo "Missing desktop libraries:"; echo "$ldd_out"; exit 1 ;; esac
     export LD_LIBRARY_PATH="$app/resources/native/lib" LC_ALL=C
     for helper in 'netmdcli help' 'ffmpeg -version' 'ffprobe -version' 'atracdenc -h' 'cdparanoia -V'; do
       set -- $helper
-      "$app/resources/native/bin/$1" "${@:2}" >/dev/null 2>&1 || { echo "Helper failed: $helper"; "$app/resources/native/bin/$1" "${@:2}" 2>&1 | tail -5; exit 1; }
+      "$app/resources/native/bin/$1" "${@:2}" >/dev/null 2>&1 || { echo "Helper failed: $helper"; "$app/resources/native/bin/$1" "${@:2}" 2>&1; exit 1; }
     done
     echo "App and helpers: all libraries found"
     echo "== Passed on $PRETTY_NAME"
