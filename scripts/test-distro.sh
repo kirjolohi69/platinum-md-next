@@ -20,6 +20,7 @@ done
 docker run --rm -i -e DEBIAN_FRONTEND=noninteractive ${PLATINUM_DOCKER_ARGS:-} \
   -v "$deb:/pkg/app.deb:ro" -v "$rpm:/pkg/app.rpm:ro" -v "$project_dir/packaging/arch:/pkg/arch:ro" \
   -v "$project_dir/packaging/nix:/pkg/nix:ro" -v "$project_dir/flake.nix:/pkg/flake.nix:ro" \
+  -v "$project_dir/packaging/gentoo:/pkg/gentoo:ro" \
   ${setup:+-v "$setup:/pkg/setup.sh:ro"} "$image" bash -s <<'EOF'
 set -euo pipefail
 [ -f /pkg/setup.sh ] && . /pkg/setup.sh
@@ -56,6 +57,33 @@ case "$ID ${ID_LIKE:-}" in
       -e "s|^pkgver=.*|pkgver=0.0.0|" PKGBUILD
     sudo -u builder makepkg -si --noconfirm >/tmp/install.log 2>&1 || { tail -30 /tmp/install.log; exit 1; }
     remove() { pacman -R --noconfirm platinum-md-next-bin >/dev/null; } ;;
+  *gentoo*)
+    emerge-webrsync -q >/tmp/sync.log 2>&1 || { tail -30 /tmp/sync.log; exit 1; }
+    eselect profile set default/linux/amd64/23.0/desktop
+    mkdir -p /etc/portage/binrepos.conf /etc/portage/repos.conf /etc/portage/package.accept_keywords /var/cache/distfiles
+    cat > /etc/portage/binrepos.conf/gentoobinhost.conf <<'BINHOST'
+[gentoobinhost]
+priority = 1
+sync-uri = https://distfiles.gentoo.org/releases/amd64/binpackages/23.0/x86-64/
+BINHOST
+    cat >> /etc/portage/make.conf <<'MAKECONF'
+FEATURES="${FEATURES} getbinpkg -binpkg-request-signature -sandbox -usersandbox -pid-sandbox -network-sandbox -mount-sandbox"
+MAKECONF
+    cp -a /pkg/gentoo /var/db/repos/platinum-md-next
+    cat > /etc/portage/repos.conf/platinum-md-next.conf <<'REPO'
+[platinum-md-next]
+location = /var/db/repos/platinum-md-next
+auto-sync = no
+REPO
+    echo 'media-sound/platinum-md-next-bin ~amd64' > /etc/portage/package.accept_keywords/platinum-md-next
+    # Build from the package under test instead of the published release.
+    cp /pkg/app.deb /var/cache/distfiles/Platinum-MD-Next-0.0.0-linux-amd64.deb
+    pkgdir=/var/db/repos/platinum-md-next/media-sound/platinum-md-next-bin
+    mv "$pkgdir"/platinum-md-next-bin-*.ebuild "$pkgdir/platinum-md-next-bin-0.0.0.ebuild"
+    rm -f "$pkgdir/Manifest"
+    ebuild "$pkgdir/platinum-md-next-bin-0.0.0.ebuild" manifest >/dev/null
+    emerge --quiet --getbinpkg --binpkg-respect-use=y --jobs=4 media-sound/platinum-md-next-bin >/tmp/install.log 2>&1 || { tail -60 /tmp/install.log; exit 1; }
+    remove() { emerge --quiet --unmerge media-sound/platinum-md-next-bin >/dev/null; } ;;
   *nixos*)
     nix_flags=(--extra-experimental-features 'nix-command flakes' --option sandbox false)
     mkdir -p /tmp/flake/packaging/nix
@@ -96,7 +124,7 @@ esac
 app='/opt/Platinum-MD Next'
 test -x /usr/bin/platinum-md-next
 test -f /usr/share/applications/platinum-md-next.desktop
-test -f /usr/lib/udev/rules.d/70-platinum-md-next.rules
+test -f /usr/lib/udev/rules.d/70-platinum-md-next.rules || test -f /lib/udev/rules.d/70-platinum-md-next.rules
 missing="$(ldd "$app/platinum-md-next" | grep 'not found' || true)"
 [ -z "$missing" ] || { echo "Missing desktop libraries:"; echo "$missing"; exit 1; }
 export LD_LIBRARY_PATH="$app/resources/native/lib" LC_ALL=C
