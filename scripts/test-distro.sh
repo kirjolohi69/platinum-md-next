@@ -61,6 +61,8 @@ case "$ID ${ID_LIKE:-}" in
     mkdir -p /tmp/flake/packaging/nix
     cp /pkg/flake.nix /tmp/flake/flake.nix
     cp /pkg/nix/* /tmp/flake/packaging/nix/
+    # Avoid GitHub's anonymous API rate limit on CI runners by using NixOS's official channel mirror.
+    sed -i 's|github:NixOS/nixpkgs/nixos-26.11|https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz|' /tmp/flake/flake.nix
     nix "${nix_flags[@]}" flake show path:/tmp/flake >/dev/null
     out="$(nix "${nix_flags[@]}" build --no-link --print-out-paths --impure --expr '
       let
