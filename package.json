@@ -20,7 +20,7 @@
     "test:portable": "python3 scripts/test-portable.py",
     "package:dir": "npm run build && node scripts/check-native.cjs && electron-builder --linux dir --publish never",
     "package:probe": "python3 scripts/package-probe.py",
-    "package:flatpak": "npm run build && node scripts/check-native.cjs && electron-builder --linux flatpak --publish never",
+    "package:flatpak": "python3 scripts/package-flatpak.py",
     "test:audio": "python3 scripts/test-audio.py",
     "package:deb": "npm run package:dir && python3 scripts/package-deb.py",
     "test:native": "bash scripts/test-native.sh",
@@ -29,11 +29,11 @@
     "test:distro": "bash scripts/test-distro.sh"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "6.0.10",
+    "@vitejs/plugin-vue": "6.0.11",
     "electron": "44.7.2",
-    "electron-builder": "26.15.3",
-    "vite": "8.3.4",
-    "vue": "3.5.44"
+    "electron-builder": "26.18.0",
+    "vite": "8.4.2",
+    "vue": "3.5.47"
   },
   "homepage": "https://github.com/kirjolohi69/platinum-md-next",
   "productName": "Platinum-MD Next",

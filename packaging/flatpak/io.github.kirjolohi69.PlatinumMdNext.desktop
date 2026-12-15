@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Platinum-MD Next
+Exec=platinum-md-next %U
+Terminal=false
+Type=Application
+Icon=io.github.kirjolohi69.PlatinumMdNext
+StartupWMClass=platinum-md-next
+Comment=Manage and record music to a NetMD MiniDisc recorder
+Categories=AudioVideo;Audio;

@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-import urllib.request
+from package_support import fetch
 
 root = Path(__file__).resolve().parent.parent
 work = root / '.cache/native/cd-reader'
@@ -17,8 +17,7 @@ spec = json.loads((root / 'packaging/native/cd-reader.json').read_text())
 for entry in spec['files']:
     file = work / entry['filename']
     if not file.exists():
-        with urllib.request.urlopen(entry['url'], timeout=60) as response:
-            file.write_bytes(response.read())
+        file.write_bytes(fetch(entry['url'], 60))
     if hashlib.sha256(file.read_bytes()).hexdigest() != entry['sha256']:
         raise RuntimeError(f'CD reader source checksum mismatch: {file.name}')
 
