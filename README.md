@@ -1,4 +1,4 @@
-**⚠️ Note that this software is 100% vibe-coded, first with ChatGPT and now with Claude ⚠️**
+<p align="center"><strong>⚠️ Note that this software is 100% vibe-coded ⚠️</strong></p>
 
 <p align="center"><img src="static/icons/platinum-md-next.svg" width="128" height="128" alt="Platinum-MD Next logo"></p>
 
@@ -20,15 +20,15 @@ Record music to NetMD MiniDisc recorders from Linux. A modernized fork of [Plati
 
 <!-- download-start -->
 
-[Download the installer](https://github.com/kirjolohi69/platinum-md-next/releases/latest): `.deb` for Debian, Ubuntu and Mint, `.rpm` for Fedora and openSUSE. Arch Linux users can build a package with [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD).
+[Download the installer](https://github.com/kirjolohi69/platinum-md-next/releases/latest): `.deb` for Debian, Ubuntu and Mint, `.rpm` for Fedora and openSUSE. Arch Linux, NixOS and Gentoo users can install from the recipes in this repository ([`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD), [`flake.nix`](flake.nix), [`packaging/gentoo/`](packaging/gentoo/)).
 
 <!-- download-end -->
 
 Double-click the downloaded file to install it, or see the [installation guide](docs/INSTALL.md) for terminal commands, updating and removal. Open **Platinum-MD Next** from the application menu and connect your recorder. If it was already plugged in, unplug and reconnect it once.
 
-**Requirements:** a 64-bit Intel/AMD computer with Debian 12 or newer, Ubuntu 22.04 or newer, Linux Mint 21 or newer, Fedora, openSUSE or Arch Linux.
+**Requirements:** a 64-bit Intel/AMD computer with Debian 12 or newer, Ubuntu 22.04 or newer, Linux Mint 21 or newer, Fedora, openSUSE, Arch Linux, NixOS or Gentoo (glibc).
 
-Recording is tested with a Sony MZ-N910 on Linux Mint 22.3; every build is also installed automatically on Debian, Ubuntu, Fedora, openSUSE and Arch to check that it installs and finds everything it needs. Other NetMD recorders are untested; reports are welcome in [Issues](https://github.com/kirjolohi69/platinum-md-next/issues). Use **Diagnostics → Save report** when reporting a problem, and check the report for private file names first.
+Recording is tested with a Sony MZ-N910 on Linux Mint 22.3; every build is also installed automatically on Debian, Ubuntu, Fedora, openSUSE, Arch, NixOS and Gentoo (plus Flatpak) to check that it installs and finds everything it needs. Other NetMD recorders are untested; reports are welcome in [Issues](https://github.com/kirjolohi69/platinum-md-next/issues). Use **Diagnostics → Save report** when reporting a problem, and check the report for private file names first.
 
 ## Good to know
 
