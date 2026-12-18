@@ -292,6 +292,7 @@ input[type="radio"] { accent-color: var(--accent); width: 15px; height: 15px; ma
 .palette-option.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--tint); }
 .palette-option:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
 .palette-swatch { height: 64px; border-radius: 5px; border: 1px solid #00000022; }
+.palette-swatch[data-swatch="system"] { background: linear-gradient(135deg, var(--system-swatch, #3584e4) 0% 60%, var(--silver) 60% 80%, var(--muted) 80%); }
 .palette-swatch[data-swatch="orange"] { background: linear-gradient(135deg, #c77936 0% 60%, #d6d4cc 60% 80%, #78856a 80%); }
 .palette-swatch[data-swatch="red"] { background: linear-gradient(135deg, #d84a3b 0% 60%, #e3dfdc 60% 80%, #81906f 80%); }
 .palette-swatch[data-swatch="yellow"] { background: linear-gradient(135deg, #e3bd2d 0% 60%, #dedccd 60% 80%, #484636 80%); }

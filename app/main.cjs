@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, protocol, net, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, session, nativeTheme } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -8,11 +8,12 @@ const { nativePaths } = require('./paths.cjs');
 const { enumerateUsb } = require('./usb.cjs');
 const { NetMdService } = require('./service.cjs');
 const { DeviceMonitor } = require('./device-monitor.cjs');
+const { readSystemTheme } = require('./system-theme.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'platinum', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 app.setName('Platinum-MD Next');
 const gotLock = app.requestSingleInstanceLock();
-let window, service, monitor, poll, closing = false;
+let window, service, monitor, poll, closing = false, systemTheme = { accent: null, source: 'default' };
 if (!gotLock) app.quit();
 
 function register(channel, handler) {
@@ -65,9 +66,17 @@ if (gotLock) app.whenReady().then(async () => {
   });
   service.log('app-start', { version: app.getVersion(), electron: process.versions.electron,
     platform: process.platform, arch: process.arch });
+  const refreshSystemTheme = async () => {
+    systemTheme = await readSystemTheme();
+    if (window && !window.isDestroyed()) window.webContents.send('app:event', { type: 'system-theme', value: systemTheme });
+    return systemTheme;
+  };
+  systemTheme = await readSystemTheme();
+  nativeTheme.on('updated', () => { refreshSystemTheme().catch(() => {}); });
   monitor = new DeviceMonitor(service);
   register('app:info', async () => ({ version: app.getVersion(), electron: process.versions.electron,
-    devices: await enumerateUsb(), disc: service.disc, mediaState: service.mediaState, logs: service.logs }));
+    devices: await enumerateUsb(), disc: service.disc, mediaState: service.mediaState, logs: service.logs, systemTheme }));
+  register('theme:system', () => refreshSystemTheme());
   register('device:connect', () => service.connect());
   register('files:add', async () => {
     if (service.gate.busy) throw new Error('Wait for the current operation to finish.');

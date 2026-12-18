@@ -7,6 +7,7 @@ const invoke = async (channel, payload) => {
 };
 contextBridge.exposeInMainWorld('netmd', {
   info: () => invoke('app:info'),
+  systemTheme: () => invoke('theme:system'),
   connect: () => invoke('device:connect'),
   addFiles: () => invoke('files:add'),
   // Sandboxed pages cannot see local paths; only the preload can resolve a dropped File.
