@@ -6,9 +6,10 @@ import { cdReadSpeeds, readCdReadSpeed, saveCdReadSpeed } from './cd-settings.mj
 const api = window.netmd;
 const version = ref('1.3.0');
 const appearance = ref(readAppearance()), appearanceDialog = ref(null), appearanceSaved = ref(true);
-const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-const refreshAppearance = () => applyAppearance(appearance.value, document.documentElement, systemTheme.matches);
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)'), systemAccent = ref(null);
+const refreshAppearance = () => applyAppearance(appearance.value, document.documentElement, systemTheme.matches, systemAccent.value);
 watch(appearance, () => { refreshAppearance(); appearanceSaved.value = saveAppearance(appearance.value); }, { deep: true });
+watch(systemAccent, refreshAppearance);
 refreshAppearance();
 const disc = ref(null), devices = ref([]), files = ref([]), selected = ref([]), mediaState = ref('unknown');
 const mode = ref('SP'), busy = ref(false), recording = ref(false), stopping = ref(false);
@@ -212,6 +213,10 @@ async function action(name) {
 async function removeGroup(group) {
   await perform(() => api.edit({ action: 'removeGroup', revision: disc.value.revision, group: disc.value.groups.indexOf(group) }));
 }
+function openAppearance() {
+  appearanceDialog.value.showModal();
+  api?.systemTheme?.().then(theme => { if (theme) systemAccent.value = theme.accent || null; }).catch(() => {});
+}
 async function saveReport() {
   await perform(async () => { if (await api.saveDiagnostics()) message.value = 'Diagnostic report saved.'; });
 }
@@ -223,6 +228,7 @@ onMounted(async () => {
     if (type === 'disc') { disc.value = value; selected.value = []; if (editor.value && editor.value.type !== 'localTitle') editor.value = null; }
     if (type === 'media-state') mediaState.value = value;
     if (type === 'devices') devices.value = value;
+    if (type === 'system-theme') systemAccent.value = value?.accent || null;
     if (type === 'log') { logs.value.push(value); if (logs.value.length > 1000) logs.value.shift(); }
     if (type === 'uploaded') files.value = files.value.filter(f => f.id !== value);
     if (type === 'status') {
@@ -242,6 +248,7 @@ onMounted(async () => {
     const info = await api.info();
     version.value = info.version; devices.value = info.devices; disc.value = info.disc; logs.value = info.logs;
     mediaState.value = info.mediaState || 'unknown';
+    systemAccent.value = info.systemTheme?.accent || null;
   });
 });
 onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.removeEventListener('change', refreshAppearance); });
@@ -251,7 +258,7 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
   <div class="app-shell">
     <header class="app-header">
       <div class="brand"><span class="brand-disc" aria-hidden="true"></span><h1>Platinum-MD <span>Next</span></h1></div>
-      <div class="header-actions"><span class="version-label">{{ version }}</span><button @click="appearanceDialog.showModal()">Appearance</button><button @click="diagnostics = true">Diagnostics</button></div>
+      <div class="header-actions"><span class="version-label">{{ version }}</span><button @click="openAppearance">Appearance</button><button @click="diagnostics = true">Diagnostics</button></div>
     </header>
 
     <section class="connection" :class="{ connected: disc || mediaState === 'no-disc' }" aria-live="polite">
