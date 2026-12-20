@@ -2,7 +2,7 @@
 # Repackages the official .deb from the GitHub release. Install with:
 #   makepkg -si
 pkgname=platinum-md-next-bin
-pkgver=1.3.0
+pkgver=1.4.0
 pkgrel=1
 pkgdesc='Record music to NetMD MiniDisc recorders (modernized fork of Platinum-MD)'
 arch=('x86_64')
@@ -15,7 +15,7 @@ conflicts=('platinum-md-next')
 options=('!strip' '!debug')
 install=platinum-md-next.install
 source=("https://github.com/kirjolohi69/platinum-md-next/releases/download/v${pkgver}/Platinum-MD-Next-${pkgver}-linux-amd64.deb")
-sha256sums=('b145999be47aa37a4df653becb39ea503a5b1d0cfa2d1a659a7e4bdf68021a01')
+sha256sums=('70b0ec80f65a22f0749da34f15602c268eac884c1bcf9683dc5e63e02a021806')
 
 package() {
   bsdtar -xf data.tar.xz -C "$pkgdir"

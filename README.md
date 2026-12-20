@@ -14,19 +14,19 @@ Record music to NetMD MiniDisc recorders from Linux. A modernized fork of [Plati
 - Drag and drop files into the recording queue; reorder and rename before recording
 - Look up CD album and track names on MusicBrainz, and name an empty disc after the album
 - Rename, move and delete tracks on the MiniDisc, organise them in groups, and control playback on the recorder
-- Eight colour themes (more can be added), each with light and dark modes
+- Eight built-in colour themes plus a System option that follows your desktop accent colour, each with light and dark modes
 
 ## Install
 
 <!-- download-start -->
 
-[Download the installer](https://github.com/kirjolohi69/platinum-md-next/releases/latest): `.deb` for Debian, Ubuntu and Mint, `.rpm` for Fedora and openSUSE. Arch Linux, NixOS and Gentoo users can install from the recipes in this repository ([`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD), [`flake.nix`](flake.nix), [`packaging/gentoo/`](packaging/gentoo/)).
+[Download the installer](https://github.com/kirjolohi69/platinum-md-next/releases/latest): `.deb` for Debian, Ubuntu and Mint, `.rpm` for Fedora and openSUSE, and `.flatpak` for Flatpak systems. Arch Linux, NixOS and Gentoo users can install from the recipes in this repository ([`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD), [`flake.nix`](flake.nix), [`packaging/gentoo/`](packaging/gentoo/)).
 
 <!-- download-end -->
 
 Double-click the downloaded file to install it, or see the [installation guide](docs/INSTALL.md) for terminal commands, updating and removal. Open **Platinum-MD Next** from the application menu and connect your recorder. If it was already plugged in, unplug and reconnect it once.
 
-**Requirements:** a 64-bit Intel/AMD computer with Debian 12 or newer, Ubuntu 22.04 or newer, Linux Mint 21 or newer, Fedora, openSUSE, Arch Linux, NixOS or Gentoo (glibc).
+**Requirements:** a 64-bit Intel/AMD computer with Debian 12 or newer, Ubuntu 22.04 or newer, Linux Mint 21 or newer, Fedora, openSUSE, Arch Linux, NixOS, Gentoo (glibc) or Flatpak.
 
 Recording is tested with a Sony MZ-N910 on Linux Mint 22.3; every build is also installed automatically on Debian, Ubuntu, Fedora, openSUSE, Arch, NixOS and Gentoo (plus Flatpak) to check that it installs and finds everything it needs. Other NetMD recorders are untested; reports are welcome in [Issues](https://github.com/kirjolohi69/platinum-md-next/issues). Use **Diagnostics → Save report** when reporting a problem, and check the report for private file names first.
 
