@@ -208,3 +208,8 @@ Owner, Linux Mint 22.3, Sony MZ-N910, `main` build of 1.3.0 (Ubuntu 22.04 base, 
 ## 1.3.0 on Arch Linux: 2026-12-08
 
 Owner, own Arch Linux system, no recorder attached: built and installed `platinum-md-next-bin` from `packaging/arch/PKGBUILD` with `makepkg -si` (released 1.3.0 `.deb`); the app opened normally from the desktop. First desktop launch on Arch; GitHub Actions only checks installation and libraries there.
+
+## 1.4.0 hardware and desktop checks: 2026-12-18 to 2026-12-20
+
+- **Arch Linux (KDE Plasma, no recorder attached, 2026-12-18):** Owner built and installed the Electron 45 `main` build (`bc66515`) via `makepkg -Csfi`; the app launched and rendered normally on the desktop.
+- **Linux Mint 22.3 (Cinnamon, iMac, Sony MZ-N910, 2026-12-20):** Owner installed the `main` build (`6ad55b5`, Electron 45.7.0 + System colour palette) from the CI `.deb`. Confirmed normal recording on the Sony MZ-N910 and verified that **Appearance → System** detected the active Cinnamon `Mint-Y-Aqua` / `Mint-Y-Dark-Aqua` desktop accent colour.

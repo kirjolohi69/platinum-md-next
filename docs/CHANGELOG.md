@@ -2,6 +2,14 @@
 
 Newest first. Alpha versions were private test builds numbered 2.0.0-alpha.N; the first public numbering is 1.0.
 
+## 1.4.0
+
+- **System colour palette.** **Appearance** now includes a **System** option that follows your Linux desktop accent colour across KDE Plasma, GNOME, Linux Mint (Cinnamon), and XDG Desktop Portal-compatible desktops, with automatic contrast adjustments in both Light and Dark mode.
+- **New `.flatpak` bundle.** Releases now attach a single-file Flatpak bundle (`Platinum-MD-Next-1.4.0-linux-x86_64.flatpak`) for SteamOS, Bazzite, Fedora Silverblue, and other Flatpak systems. Because Flatpak cannot install system USB rules automatically, see `docs/INSTALL.md` for the one-time host USB rule command.
+- **NixOS and Gentoo packaging.** Added a NixOS flake (`flake.nix`, including `nixosModules.default` with automatic USB rules) and a Gentoo `-bin` overlay (`packaging/gentoo/`). Every build is now checked automatically across 10 Linux distributions (Debian 12/13, Ubuntu 22.04/24.04, Fedora 42, openSUSE Tumbleweed/Leap 15.6, Arch Linux, NixOS, and Gentoo) plus a sandboxed Flatpak desktop smoke test.
+- **Desktop runtime and UI updates.** Updated Electron to 45.7.0, Vue to 3.5.47, Vite to 8.4.2, and electron-builder to 26.18.0. Fixed UI modal disconnect/refresh edge cases and the CD "Select all" checkbox when no tracks are available.
+- **Recording and native helpers** are unchanged from 1.3.0. Tested on Linux Mint 22.3 with a Sony MZ-N910 (recording and Mint-Y-Aqua System colour verified) and on Arch Linux with KDE Plasma.
+
 ## 1.3.0
 
 - **Runs on more Linux systems.** The app is now built on Ubuntu 22.04, so one installer covers more systems. The `.deb` installs on Debian 12 and 13, Ubuntu 22.04 and newer, Linux Mint 21 and newer, and other systems based on them. Before, it needed Ubuntu 24.04 / Mint 22 or newer.
