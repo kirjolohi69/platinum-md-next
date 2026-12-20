@@ -29,10 +29,10 @@
   wayland,
   xdg-utils,
   xorg,
-  version ? "1.3.0",
+  version ? "1.4.0",
   debSrc ? fetchurl {
     url = "https://github.com/kirjolohi69/platinum-md-next/releases/download/v${version}/Platinum-MD-Next-${version}-linux-amd64.deb";
-    sha256 = "b145999be47aa37a4df653becb39ea503a5b1d0cfa2d1a659a7e4bdf68021a01";
+    sha256 = "70b0ec80f65a22f0749da34f15602c268eac884c1bcf9683dc5e63e02a021806";
   },
 }:
 
