@@ -29,7 +29,7 @@
     "test:distro": "bash scripts/test-distro.sh"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "6.0.11",
+    "@vitejs/plugin-vue": "6.1.2",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "vite": "8.4.4",
