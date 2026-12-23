@@ -1,4 +1,4 @@
-# Install Platinum-MD Next 1.4.0
+# Install Platinum-MD Next 1.5.0
 
 Download the installer for your system from the [latest release](https://github.com/kirjolohi69/platinum-md-next/releases/latest). Each one contains the application, its desktop runtime, the NetMD helper, audio converters, CD reader, source and licenses.
 
@@ -8,12 +8,12 @@ Download the installer for your system from the [latest release](https://github.
 
 | System | Download |
 | --- | --- |
-| Debian 12 or 13, Ubuntu 22.04 or newer, Linux Mint 21 or newer, and systems based on them (Pop!_OS, Zorin OS, LMDE 6/7, MX Linux 23/25…) | `Platinum-MD-Next-1.4.0-linux-amd64.deb` |
-| Fedora (current releases), openSUSE Tumbleweed, openSUSE Leap 15.6 | `Platinum-MD-Next-1.4.0-linux-x86_64.rpm` |
+| Debian 12 or 13, Ubuntu 22.04 or newer, Linux Mint 21 or newer, and systems based on them (Pop!_OS, Zorin OS, LMDE 6/7, MX Linux 23/25…) | `Platinum-MD-Next-1.5.0-linux-amd64.deb` |
+| Fedora (current releases), openSUSE Tumbleweed, openSUSE Leap 15.6 | `Platinum-MD-Next-1.5.0-linux-x86_64.rpm` |
 | Arch Linux and systems based on it | Build from `packaging/arch/PKGBUILD` (see below) |
 | NixOS (flakes) | Install from `flake.nix` (see below) |
 | Gentoo Linux (glibc, amd64) | Install from `packaging/gentoo/` overlay (see below) |
-| Flatpak (SteamOS, Bazzite, Fedora Silverblue, etc.) | `Platinum-MD-Next-1.4.0-linux-x86_64.flatpak` (see below) |
+| Flatpak (SteamOS, Bazzite, Fedora Silverblue, etc.) | `Platinum-MD-Next-1.5.0-linux-x86_64.flatpak` (see below) |
 
 Recording has been tested on Linux Mint 22.3 with a Sony MZ-N910. Every build is also installed automatically on Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora 42, openSUSE Tumbleweed and Leap 15.6, Arch Linux, NixOS, Gentoo and Flatpak to check that the app and its helpers find everything they need; those checks have no recorder attached. ARM computers (such as a Raspberry Pi) are not supported.
 
@@ -24,19 +24,19 @@ Finish any recording and close Platinum-MD Next and other MiniDisc programs firs
 **Debian, Ubuntu, Mint:** double-click the `.deb` and use your system's package installer, or open a terminal in the download folder and run:
 
 ```bash
-sudo apt install ./Platinum-MD-Next-1.4.0-linux-amd64.deb
+sudo apt install ./Platinum-MD-Next-1.5.0-linux-amd64.deb
 ```
 
 **Fedora:**
 
 ```bash
-sudo dnf install ./Platinum-MD-Next-1.4.0-linux-x86_64.rpm
+sudo dnf install ./Platinum-MD-Next-1.5.0-linux-x86_64.rpm
 ```
 
 **openSUSE:**
 
 ```bash
-sudo zypper install --allow-unsigned-rpm ./Platinum-MD-Next-1.4.0-linux-x86_64.rpm
+sudo zypper install --allow-unsigned-rpm ./Platinum-MD-Next-1.5.0-linux-x86_64.rpm
 ```
 
 **Arch Linux:** with `git` and `base-devel` installed, run:
@@ -69,10 +69,10 @@ sudo emerge media-sound/platinum-md-next-bin
 
 This downloads the release `.deb`, checks its `Manifest` checksums, and installs the app and udev rules (compatible with both systemd and OpenRC).
 
-**Flatpak:** download `Platinum-MD-Next-1.4.0-linux-x86_64.flatpak` from the [latest release](https://github.com/kirjolohi69/platinum-md-next/releases/latest) and install it with:
+**Flatpak:** download `Platinum-MD-Next-1.5.0-linux-x86_64.flatpak` from the [latest release](https://github.com/kirjolohi69/platinum-md-next/releases/latest) and install it with:
 
 ```bash
-flatpak install --user ./Platinum-MD-Next-1.4.0-linux-x86_64.flatpak
+flatpak install --user ./Platinum-MD-Next-1.5.0-linux-x86_64.flatpak
 ```
 
 Flatpak cannot install system USB rules automatically. To let the Flatpak access your NetMD recorder without root, copy the included rule onto your host system once and reload udev:
@@ -98,7 +98,7 @@ While one track is sent to the MiniDisc, the app already reads and encodes the n
 
 ## Update or remove
 
-Install a newer version the same way, directly over the old one; no uninstall is needed. Saved appearance, CD speed and album information are kept. On Debian-based systems the package version may be shown as `1:1.4.0`; the leading `1:` keeps it newer than the old 2.0 test builds.
+Install a newer version the same way, directly over the old one; no uninstall is needed. Saved appearance, CD speed and album information are kept. On Debian-based systems the package version may be shown as `1:1.5.0`; the leading `1:` keeps it newer than the old 2.0 test builds.
 
 To remove the app:
 

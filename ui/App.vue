@@ -6,7 +6,7 @@ import { RECORDING_MODES, formatDuration, discFormats, freeSpaceByMode, queueFit
 import { readRecordingMode, saveRecordingMode, readUseGroup, saveUseGroup } from './recording-settings.mjs';
 
 const api = window.netmd;
-const version = ref('1.4.0');
+const version = ref('1.5.0');
 const appearance = ref(readAppearance()), appearanceDialog = ref(null), appearanceSaved = ref(true);
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)'), systemAccent = ref(null);
 const refreshAppearance = () => applyAppearance(appearance.value, document.documentElement, systemTheme.matches, systemAccent.value);

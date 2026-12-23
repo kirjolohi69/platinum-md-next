@@ -12,7 +12,7 @@ body:
     id: version
     attributes:
       label: App version and package
-      placeholder: 1.4.0, .deb / .rpm / Flatpak / Arch / NixOS / Gentoo
+      placeholder: 1.5.0, .deb / .rpm / Flatpak / Arch / NixOS / Gentoo
     validations:
       required: true
   - type: input
