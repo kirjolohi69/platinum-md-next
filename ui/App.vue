@@ -377,7 +377,7 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
     <dialog ref="cdDialog" class="dialog cd-dialog" aria-labelledby="cd-heading" @cancel="busy && $event.preventDefault()" @close="lookupSequence++; lookupBusy = false">
       <div class="appearance-heading"><div><p class="eyebrow">CD TO MINIDISC</p><h2 id="cd-heading">Add audio CD</h2></div><button :disabled="busy" @click="cdDialog.close()">Close</button></div>
       <p class="appearance-intro">Choose songs for your recording queue. Keep the CD inserted, then click Record to MiniDisc.</p>
-      <label class="cd-lookup-toggle"><input v-model="automaticLookup" type="checkbox"> Look up albums automatically with MusicBrainz</label>
+      <label class="cd-lookup-toggle"><input v-model="automaticLookup" type="checkbox"> Look up albums automatically (MusicBrainz, with GnuDB fallback)</label>
       <div class="cd-drive-controls"><label v-if="cdDrives.length" for="cd-drive">CD drive</label><select v-if="cdDrives.length" id="cd-drive" v-model="cdDevice" :disabled="busy" @change="readCd"><option v-for="drive in cdDrives" :key="drive.device" :value="drive.device">{{ drive.label }}</option></select><button :disabled="busy" @click="refreshCdDrives">Refresh drives</button></div>
       <p v-if="!cdDrives.length && !busy">Connect a CD/DVD drive, insert a music CD, then refresh the drive list.</p>
       <p v-if="busy" role="status">{{ message }}</p><p v-if="cdError" class="error-message" role="alert">{{ cdError }}</p>
@@ -392,7 +392,7 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
           <template v-else-if="cdFit.tooManyTracks">Exceeds the 255-track limit on this MiniDisc.</template>
           <template v-else>Won’t fit on MiniDisc in {{ mode }} (short by {{ formatDuration(cdFit.overflowModeSeconds) }})<template v-if="cdFit.suggestedModes.length"> — fits in {{ cdFit.suggestedModes.join(' or ') }}</template>.</template>
         </p>
-        <p class="hint">MusicBrainz receives the CD's track timings, never your audio files. Found albums are saved on this computer. Names can be edited in the queue; accents are simplified for the recorder.</p>
+        <p class="hint">MusicBrainz (and GnuDB if MusicBrainz is unavailable or has no match) receives only the CD's track timings, never your audio files. Found albums are saved on this computer. Names can be edited in the queue; accents are simplified for the recorder.</p>
       </template>
       <div class="dialog-actions"><button class="primary" :disabled="busy || !cdSelection.length" @click="addCd">Add {{ cdSelection.length || '' }} {{ cdSelection.length === 1 ? 'track' : 'tracks' }} to queue</button></div>
     </dialog>
