@@ -2,6 +2,8 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { palettes, defaultAppearance, readAppearance, saveAppearance, applyAppearance } from './appearance.mjs';
 import { cdReadSpeeds, readCdReadSpeed, saveCdReadSpeed } from './cd-settings.mjs';
+import { RECORDING_MODES, formatDuration, discFormats, freeSpaceByMode, queueFit, recordingProgress } from './disc-capacity.mjs';
+import { readRecordingMode, saveRecordingMode, readUseGroup, saveUseGroup } from './recording-settings.mjs';
 
 const api = window.netmd;
 const version = ref('1.4.0');
@@ -12,10 +14,12 @@ watch(appearance, () => { refreshAppearance(); appearanceSaved.value = saveAppea
 watch(systemAccent, refreshAppearance);
 refreshAppearance();
 const disc = ref(null), devices = ref([]), files = ref([]), selected = ref([]), mediaState = ref('unknown');
-const mode = ref('SP'), busy = ref(false), recording = ref(false), stopping = ref(false);
+const mode = ref(readRecordingMode()), busy = ref(false), recording = ref(false), stopping = ref(false);
+watch(mode, value => { saveRecordingMode(value); });
 const cdReadSpeed = ref(readCdReadSpeed()), cdSpeedSaved = ref(true);
 watch(cdReadSpeed, value => { cdSpeedSaved.value = saveCdReadSpeed(value); });
 const recordingStage = ref(null), stageElapsed = ref(0), preparingNext = ref(null);
+const recordingBatchTotal = ref(0), recordingBatchDone = ref(0);
 let stageClock;
 // Restart the clock only when a new step begins, not on every status update.
 watch(() => recordingStage.value?.key ?? recordingStage.value?.name, stage => {
@@ -26,13 +30,19 @@ watch(() => recordingStage.value?.key ?? recordingStage.value?.name, stage => {
     stageClock = setInterval(() => { stageElapsed.value = (performance.now() - started) / 1000; }, 1000);
   }
 });
+watch(recording, active => {
+  if (!active) { recordingBatchTotal.value = 0; recordingBatchDone.value = 0; }
+});
 const message = ref('Connect your NetMD recorder to get started.'), error = ref(''), connectionError = ref('');
 const diagnostics = ref(false), logs = ref([]), editor = ref(null), editValue = ref(''), dragging = ref(false);
 const cdDialog = ref(null), cdDrives = ref([]), cdDevice = ref(''), audioCd = ref(null), cdError = ref('');
 const cdAvailable = computed(() => audioCd.value?.tracks.filter(t => !t.unavailable) || []);
 const cdSelection = computed(() => audioCd.value?.tracks.filter(t => t.selected) || []);
+const cdTotalDuration = computed(() => (audioCd.value?.tracks || []).reduce((sum, t) => sum + (t.duration || 0), 0));
+const cdSelectedDuration = computed(() => cdSelection.value.reduce((sum, t) => sum + (t.duration || 0), 0));
 const cdMatches = ref([]), cdRelease = ref(''), lookupBusy = ref(false), lookupMessage = ref('');
-const automaticLookup = ref(true), useAlbumTitle = ref(true), useGroup = ref(false), groupName = ref('');
+const automaticLookup = ref(true), useAlbumTitle = ref(true), useGroup = ref(readUseGroup()), groupName = ref('');
+watch(useGroup, enabled => { saveUseGroup(enabled); });
 try { automaticLookup.value = localStorage.getItem('platinum-md-next.cd-lookup') !== 'off'; } catch {}
 let lookupSequence = 0;
 watch(automaticLookup, enabled => {
@@ -68,9 +78,19 @@ const groupSelection = computed(() => {
   return sorted;
 });
 const discFull = computed(() => /^00:00:00\.00$/.test(disc.value?.availableTime || ''));
+const discFormatList = computed(() => discFormats(disc.value?.tracks));
+const freeByMode = computed(() => freeSpaceByMode(disc.value));
+const fit = computed(() => disc.value ? queueFit(disc.value, picked.value, mode.value) : null);
+const cdFit = computed(() => disc.value && cdSelection.value.length ? queueFit(disc.value, [...picked.value, ...cdSelection.value], mode.value) : null);
+const progressPercent = computed(() => recordingProgress(recordingBatchDone.value, recordingBatchTotal.value, recordingStage.value?.name, mode.value));
 const recordingUnavailable = computed(() => {
   if (!disc.value) return '';
   if (discFull.value) return 'This disc is full. Use another MiniDisc to record more music.';
+  if (picked.value.length && fit.value && !fit.value.fits) {
+    if (fit.value.tooManyTracks) return 'Too many tracks: a MiniDisc can hold at most 255 tracks.';
+    const alt = fit.value.suggestedModes.length ? ` Try ${fit.value.suggestedModes.join(' or ')}.` : ' Remove some tracks or use another MiniDisc.';
+    return `Selected music won't fit in ${mode.value} (short by ${formatDuration(fit.value.overflowModeSeconds)}).${alt}`;
+  }
   return '';
 });
 const groupsLocked = computed(() => disc.value?.groupCount > 1 && !disc.value.groupsEditable);
@@ -78,7 +98,7 @@ const groupStarts = computed(() => new Map((disc.value?.groups || []).filter(g =
 const inGroup = no => (disc.value?.groups || []).some(g => g.start !== null && no >= g.start && no <= g.end);
 const oneTrack = computed(() => selected.value.length === 1 ? disc.value?.tracks.find(t => t.no === selected.value[0]) : null);
 const logText = computed(() => logs.value.map(l => `${l.time}  ${l.event}  ${JSON.stringify(l)}`).join('\n'));
-const time = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+const time = seconds => formatDuration(seconds);
 
 async function perform(task, connection = false) {
   if (!api) return;
@@ -198,17 +218,27 @@ async function saveEdit() {
 }
 async function record() {
   stopping.value = false;
-  const result = await perform(() => api.upload({ mode: mode.value, revision: disc.value.revision,
-    cdReadSpeed: cdReadSpeed.value,
-    discTitle: useAlbumTitle.value ? suggestedDiscTitle.value : '',
-    groupName: canGroup.value && useGroup.value ? groupName.value : '',
-    tracks: picked.value.map(f => ({ id: f.id, title: f.title })) }));
-  if (result?.completed?.length) message.value = `${result.completed.length} track(s) recorded. After disconnecting, press STOP on the recorder and wait for TOC Edit to clear before opening the lid.`;
+  recordingBatchTotal.value = picked.value.length;
+  recordingBatchDone.value = 0;
+  try {
+    const result = await perform(() => api.upload({ mode: mode.value, revision: disc.value.revision,
+      cdReadSpeed: cdReadSpeed.value,
+      discTitle: useAlbumTitle.value ? suggestedDiscTitle.value : '',
+      groupName: canGroup.value && useGroup.value ? groupName.value : '',
+      tracks: picked.value.map(f => ({ id: f.id, title: f.title })) }));
+    if (result?.completed?.length) message.value = `${result.completed.length} track(s) recorded. After disconnecting, press STOP on the recorder and wait for TOC Edit to clear before opening the lid.`;
+  } finally {
+    if (!recording.value) { recordingBatchTotal.value = 0; recordingBatchDone.value = 0; }
+  }
 }
 async function action(name) {
   await perform(() => api.edit({ action: name, revision: disc.value.revision,
     ...(name === 'play' && oneTrack.value ? { track: oneTrack.value.no } : {}),
     ...(name === 'deleteTracks' ? { tracks: [...selected.value] } : {}) }));
+}
+async function eraseDisc() {
+  if (!disc.value?.tracks.length) return;
+  await perform(() => api.edit({ action: 'deleteTracks', revision: disc.value.revision, tracks: disc.value.tracks.map(t => t.no) }));
 }
 async function removeGroup(group) {
   await perform(() => api.edit({ action: 'removeGroup', revision: disc.value.revision, group: disc.value.groups.indexOf(group) }));
@@ -230,7 +260,10 @@ onMounted(async () => {
     if (type === 'devices') devices.value = value;
     if (type === 'system-theme') systemAccent.value = value?.accent || null;
     if (type === 'log') { logs.value.push(value); if (logs.value.length > 1000) logs.value.shift(); }
-    if (type === 'uploaded') files.value = files.value.filter(f => f.id !== value);
+    if (type === 'uploaded') {
+      files.value = files.value.filter(f => f.id !== value);
+      if (recordingBatchTotal.value > 0) recordingBatchDone.value++;
+    }
     if (type === 'status') {
       message.value = value.message;
       busy.value = Boolean(value.busy);
@@ -264,6 +297,10 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
     <section class="connection" :class="{ connected: disc || mediaState === 'no-disc' }" aria-live="polite">
       <span class="connection-dot" :class="{ pulse: busy }"></span>
       <div class="connection-message"><strong>{{ disc?.device || devices[0]?.model || 'Waiting for a recorder' }}</strong><p>{{ message }}</p>
+        <div v-if="recording && recordingBatchTotal > 0" class="progress-wrap" aria-live="off">
+          <div class="progress-bar" role="progressbar" :aria-valuenow="progressPercent" aria-valuemin="0" aria-valuemax="100" :aria-label="`Recording progress: ${progressPercent}%`"><span :style="{ width: `${progressPercent}%` }"></span></div>
+          <span class="progress-label">Track {{ Math.min(recordingBatchDone + 1, recordingBatchTotal) }} of {{ recordingBatchTotal }} · {{ progressPercent }}%</span>
+        </div>
         <p v-if="recordingStage" class="stage-timings" aria-live="off"><span>{{ time(stageElapsed) }} elapsed in this step</span><span v-for="timing in recordingStage.timings.filter(t => !['check-disc', 'verify'].includes(t.name))" :key="timing.name">{{ timing.label }}: {{ time(timing.elapsedMs / 1000) }}</span></p>
         <p v-if="recordingStage && preparingNext" class="stage-timings" aria-live="off"><span>Meanwhile: {{ preparingNext.label }} · {{ preparingNext.track }}: {{ preparingNext.title }}</span></p>
       </div>
@@ -297,20 +334,39 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
           <p v-if="files.some(f => f.source === 'cd')" class="hint">Keep the audio CD in its drive until recording finishes. Click a queued title to rename it.</p>
           <label v-if="suggestedDiscTitle" class="album-disc-title"><input v-model="useAlbumTitle" type="checkbox" :disabled="busy"><span>Name this MiniDisc <strong>{{ suggestedDiscTitle }}</strong></span></label>
           <div v-if="disc && canGroup" class="group-option"><label class="album-disc-title"><input v-model="useGroup" type="checkbox" :disabled="busy"><span>Put these tracks in a new group</span></label><input v-if="useGroup" v-model="groupName" :disabled="busy" maxlength="120" aria-label="Group name" placeholder="Group name, e.g. the album"></div>
-          <p v-if="recordingUnavailable" class="hint">{{ recordingUnavailable }}</p>
-          <div class="record-footer"><div><strong>{{ picked.length }} {{ picked.length === 1 ? 'track' : 'tracks' }} selected</strong><span>{{ time(total) }} of music</span></div><button v-if="recording" class="primary" :disabled="stopping" @click="perform(async () => { await api.stopAfterTrack(); stopping = true; })">{{ stopping ? 'Stopping after this track…' : 'Stop after this track' }}</button><button v-else class="primary" :disabled="!disc || busy || !picked.length || !!recordingUnavailable || (canGroup && useGroup && !groupName.trim())" @click="record">{{ discFull ? 'Disc full' : 'Record to MiniDisc →' }}</button></div>
+          <p v-if="recordingUnavailable" class="hint" :class="{ 'fit-warning': fit && !fit.fits }">{{ recordingUnavailable }}</p>
+          <div class="record-footer"><div><strong>{{ picked.length }} {{ picked.length === 1 ? 'track' : 'tracks' }} selected</strong><span>{{ time(total) }} of music</span></div><button v-if="recording" class="primary" :disabled="stopping" @click="perform(async () => { await api.stopAfterTrack(); stopping = true; })">{{ stopping ? 'Stopping after this track…' : 'Stop after this track' }}</button><button v-else class="primary" :disabled="!disc || busy || !picked.length || !!recordingUnavailable || (canGroup && useGroup && !groupName.trim())" @click="record">{{ discFull ? 'Disc full' : (picked.length && fit && !fit.fits) ? 'Won’t fit' : 'Record to MiniDisc →' }}</button></div>
         </div>
       </section>
 
       <section class="panel disc-panel">
         <div class="panel-heading"><div><p class="eyebrow">ON YOUR RECORDER</p><h2>{{ disc?.title || 'Your MiniDisc' }}</h2></div><button :disabled="!canEdit || groupsLocked" @click="edit('renameDisc')">Rename disc</button></div>
         <template v-if="disc">
-          <div class="disc-summary"><span>{{ disc.tracks.length }} tracks</span><span :class="{ 'disc-full': discFull }">{{ discFull ? 'Disc full · no space left' : `${disc.availableTime.replace(/\.\d+$/, '')} free in SP` }}</span></div>
+          <div class="disc-capacity">
+            <div class="disc-summary">
+              <span>{{ disc.tracks.length }} {{ disc.tracks.length === 1 ? 'track' : 'tracks' }}<template v-if="discFormatList.length"> · {{ discFormatList.join(' + ') }}</template></span>
+              <span :class="{ 'disc-full': discFull }">{{ discFull ? 'Disc full · no space left' : `${formatDuration(freeByMode[mode])} free in ${mode}` }}</span>
+            </div>
+            <div v-if="fit" class="capacity-bar" role="img" :aria-label="discFull ? 'MiniDisc is full' : `MiniDisc capacity: ${Math.round(fit.usedPercent)}% used${picked.length ? `, ${Math.round(fit.queuedPercent)}% queued in ${mode}` : ''}`">
+              <span class="capacity-used" :style="{ width: `${fit.usedPercent}%` }"></span>
+              <span v-if="picked.length" class="capacity-queued" :class="{ overflow: !fit.fits }" :style="{ width: `${fit.queuedPercent}%` }"></span>
+            </div>
+            <div v-if="!discFull" class="disc-capacity-meta">
+              <div class="free-modes" role="group" aria-label="Free space by recording format">
+                <button v-for="m in RECORDING_MODES" :key="m" type="button" class="mode-pill" :class="{ active: mode === m, present: discFormatList.includes(m) }" :disabled="busy" :aria-pressed="mode === m" :title="`Switch recording quality to ${m}`" @click="mode = m"><strong>{{ m }}</strong> {{ formatDuration(freeByMode[m]) }}</button>
+              </div>
+              <span v-if="picked.length && fit" class="capacity-after" :class="{ overflow: !fit.fits }">
+                <template v-if="fit.fits">After recording: {{ formatDuration(fit.remainingModeSeconds) }} free in {{ mode }}</template>
+                <template v-else-if="fit.tooManyTracks">Over 255-track limit</template>
+                <template v-else>Short by {{ formatDuration(fit.overflowModeSeconds) }} in {{ mode }}<template v-if="fit.suggestedModes.length"> · fits in {{ fit.suggestedModes.join(' or ') }}</template></template>
+              </span>
+            </div>
+          </div>
           <p v-if="disc.groupCount > 1 && !groupsLocked" class="group-notice">This disc has groups, shown in the list below. Moving and deleting tracks or renaming the disc keeps them up to date. To make a new group, select tracks that follow each other and click Group.</p>
           <div v-else-if="groupsLocked" class="group-notice"><p>{{ disc.groupsNote }} Recording still works: new tracks are added after the last track. Moving, deleting and renaming the disc are unavailable for this disc, to protect its groups.</p><button v-if="disc.groupsRepair" :disabled="!canEdit" @click="action('repairGroups')">Repair groups</button></div>
           <div v-if="!disc.tracks.length" class="empty-state"><div class="mini-disc" aria-hidden="true"><i></i></div><h3>A fresh start.</h3><p>Your MiniDisc is ready for music.</p></div>
           <div v-else class="track-list disc-tracks"><table><thead><tr><th><input type="checkbox" :disabled="busy" :checked="selected.length === disc.tracks.length" aria-label="Select all disc tracks" @change="selected = $event.target.checked ? disc.tracks.map(t => t.no) : []"></th><th>#</th><th>TRACK</th><th>MODE</th><th>LENGTH</th></tr></thead><tbody><template v-for="track in disc.tracks" :key="track.no"><tr v-if="groupStarts.has(track.no)" class="group-row"><td></td><td colspan="4"><div class="group-heading"><span>{{ groupStarts.get(track.no).name }}<small>{{ groupStarts.get(track.no).end - track.no + 1 }} {{ groupStarts.get(track.no).end === track.no ? 'track' : 'tracks' }}</small></span><span v-if="canGroup" class="group-actions"><button class="text-button" :disabled="!canEdit" @click="edit('renameGroup', null, groupStarts.get(track.no))">Rename</button><button class="text-button" :disabled="!canEdit" @click="removeGroup(groupStarts.get(track.no))">Ungroup</button></span></div></td></tr><tr :class="{ selected: selected.includes(track.no), 'in-group': inGroup(track.no) }"><td><input v-model="selected" type="checkbox" :value="track.no" :disabled="busy" :aria-label="`Select ${track.name}`"></td><td class="track-number">{{ String(track.no + 1).padStart(2, '0') }}</td><td class="disc-track-title">{{ track.name || 'Untitled track' }}</td><td><span class="mode-badge">{{ track.bitrate }}</span></td><td><time>{{ track.time.slice(0, -3) }}</time></td></tr></template></tbody></table></div>
-          <div class="disc-tools"><div><button :disabled="!canEdit || !oneTrack" @click="edit('renameTrack', oneTrack)">Rename</button><button :disabled="!canEdit || !oneTrack || groupsLocked" @click="edit('moveTrack', oneTrack)">Move</button><button :disabled="!canEdit || !canGroup || !groupSelection" :title="canGroup ? 'Group selected tracks that follow each other and are not in a group yet' : disc.groupingNote" @click="edit('createGroup')">Group</button><button class="danger" :disabled="!canEdit || !selected.length || groupsLocked" @click="action('deleteTracks')">Delete</button></div><span>{{ selected.length }} selected</span></div>
+          <div class="disc-tools"><div><button :disabled="!canEdit || !oneTrack" @click="edit('renameTrack', oneTrack)">Rename</button><button :disabled="!canEdit || !oneTrack || groupsLocked" @click="edit('moveTrack', oneTrack)">Move</button><button :disabled="!canEdit || !canGroup || !groupSelection" :title="canGroup ? 'Group selected tracks that follow each other and are not in a group yet' : disc.groupingNote" @click="edit('createGroup')">Group</button><button class="danger" :disabled="!canEdit || !selected.length || groupsLocked" @click="action('deleteTracks')">Delete</button><button class="danger" :disabled="!canEdit || !disc.tracks.length || groupsLocked" title="Delete all tracks on this MiniDisc (asks for confirmation first)" @click="eraseDisc">Erase disc</button></div><span>{{ selected.length }} selected</span></div>
           <div class="playback"><span>Listen on your recorder</span><div><button :disabled="!canEdit" aria-label="Previous track" @click="action('previous')">‹</button><button :disabled="!canEdit || !disc.tracks.length" @click="action('play')">▶ Play</button><button :disabled="!canEdit" @click="action('pause')">Ⅱ Pause</button><button :disabled="!canEdit" @click="action('stop')">■ Stop</button><button :disabled="!canEdit" aria-label="Next track" @click="action('next')">›</button></div></div>
         </template>
         <div v-else class="empty-state"><div class="mini-disc" aria-hidden="true"><i></i></div><h3>{{ mediaState === 'no-disc' ? 'Insert a MiniDisc.' : 'Bring your MiniDisc back.' }}</h3><p v-if="mediaState === 'no-disc'">Your recorder is connected.<br>Insert a MiniDisc, close the lid, then choose Refresh disc.</p><p v-else>Insert a disc and connect a NetMD recorder.<br>Your tracks will appear here.</p><p class="formats">One recorder at a time · NetMD mode</p></div>
@@ -328,12 +384,17 @@ onUnmounted(() => { unsubscribe?.(); clearInterval(stageClock); systemTheme.remo
       <template v-if="audioCd">
         <div class="cd-lookup-heading"><p class="hint" role="status">{{ lookupMessage || 'Album information is optional.' }}</p><button :disabled="busy || lookupBusy" @click="lookupCd(true)">{{ lookupBusy ? 'Looking up…' : 'Look up album' }}</button></div>
         <label v-if="cdMatches.length" class="cd-album-picker" for="cd-album">Album / edition<select id="cd-album" v-model="cdRelease" :disabled="busy || lookupBusy"><option value="">Continue without album names</option><option v-for="album in cdMatches" :key="album.id" :value="album.id">{{ albumOption(album) }}</option></select></label>
-        <div v-if="chosenAlbum" class="cd-album-summary"><strong>{{ chosenAlbum.album }}</strong><span>{{ chosenAlbum.artist }}</span><small v-if="!chosenAlbum.exact">Possible match — check the track names before adding.</small></div>
-        <div class="list-bar"><label><input type="checkbox" :disabled="busy || !cdAvailable.length" :checked="cdAvailable.length > 0 && cdSelection.length === cdAvailable.length" @change="audioCd.tracks.forEach(t => t.selected = !t.unavailable && $event.target.checked)"> Select all</label><span>{{ cdSelection.length }} selected</span></div>
+        <div v-if="chosenAlbum" class="cd-album-summary"><strong>{{ chosenAlbum.album }}</strong><span>{{ [chosenAlbum.artist, `${audioCd.tracks.length} ${audioCd.tracks.length === 1 ? 'track' : 'tracks'}`, `${time(cdTotalDuration)} total`].filter(Boolean).join(' · ') }}</span><small v-if="!chosenAlbum.exact">Possible match — check the track names before adding.</small></div>
+        <div class="list-bar"><label><input type="checkbox" :disabled="busy || !cdAvailable.length" :checked="cdAvailable.length > 0 && cdSelection.length === cdAvailable.length" @change="audioCd.tracks.forEach(t => t.selected = !t.unavailable && $event.target.checked)"> Select all</label><span><template v-if="cdSelection.length === audioCd.tracks.length">{{ audioCd.tracks.length }} {{ audioCd.tracks.length === 1 ? 'track' : 'tracks' }} · {{ time(cdTotalDuration) }} total</template><template v-else>{{ cdSelection.length }} of {{ audioCd.tracks.length }} selected · {{ time(cdSelectedDuration) }} (album {{ time(cdTotalDuration) }})</template></span></div>
         <div class="cd-track-list"><label v-for="track in audioCd.tracks" :key="track.number" class="cd-track"><input v-model="track.selected" type="checkbox" :disabled="busy || !!track.unavailable"><span>{{ cdTrackName(track) }}<small v-if="cdTrackArtist(track)">{{ cdTrackArtist(track) }}</small><small v-if="track.unavailable">{{ track.unavailable }}</small></span><time>{{ time(track.duration) }}</time></label></div>
+        <p v-if="cdFit" class="cd-fit-note" :class="{ overflow: !cdFit.fits }">
+          <template v-if="cdFit.fits">Fits on MiniDisc in {{ mode }} ({{ formatDuration(cdFit.remainingModeSeconds) }} free after{{ picked.length ? ', including queued tracks' : '' }}).</template>
+          <template v-else-if="cdFit.tooManyTracks">Exceeds the 255-track limit on this MiniDisc.</template>
+          <template v-else>Won’t fit on MiniDisc in {{ mode }} (short by {{ formatDuration(cdFit.overflowModeSeconds) }})<template v-if="cdFit.suggestedModes.length"> — fits in {{ cdFit.suggestedModes.join(' or ') }}</template>.</template>
+        </p>
         <p class="hint">MusicBrainz receives the CD's track timings, never your audio files. Found albums are saved on this computer. Names can be edited in the queue; accents are simplified for the recorder.</p>
       </template>
-      <div class="dialog-actions"><button class="primary" :disabled="busy || !cdSelection.length" @click="addCd">Add {{ cdSelection.length || '' }} tracks to queue</button></div>
+      <div class="dialog-actions"><button class="primary" :disabled="busy || !cdSelection.length" @click="addCd">Add {{ cdSelection.length || '' }} {{ cdSelection.length === 1 ? 'track' : 'tracks' }} to queue</button></div>
     </dialog>
 
     <dialog ref="appearanceDialog" class="dialog appearance-dialog" aria-labelledby="appearance-heading" @click="$event.target === appearanceDialog && appearanceDialog.close()">
