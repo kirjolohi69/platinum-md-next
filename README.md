@@ -12,8 +12,8 @@ Record music to NetMD MiniDisc recorders from Linux. A modernized fork of [Plati
 
 - Record audio files (FLAC, MP3, WAV, AAC and more) or audio CDs in SP, LP2 or LP4
 - Drag and drop files into the recording queue; reorder and rename before recording
-- Look up CD album and track names on MusicBrainz, and name an empty disc after the album
-- Rename, move and delete tracks on the MiniDisc, organise them in groups, and control playback on the recorder
+- Look up CD album and track names on MusicBrainz (with automatic GnuDB fallback), and name an empty disc after the album
+- Rename, move and delete tracks on the MiniDisc, organise them in groups, see remaining space in SP, LP2 and LP4, and control playback on the recorder
 - Eight built-in colour themes plus a System option that follows your desktop accent colour, each with light and dark modes
 
 ## Install
@@ -36,7 +36,7 @@ Recording is tested with a Sony MZ-N910 on Linux Mint 22.3; every build is also 
 - Groups are supported: they are shown in the track list and kept up to date when you delete or move tracks or rename the disc. Select tracks and click **Group** to make a new group, or tick **Put these tracks in a new group** when recording an album.
 - Track titles are limited to basic Latin characters; accents are simplified.
 - Not supported: Hi-MD (maybe in the future), copying audio from a MiniDisc back to the computer, Windows and macOS.
-- Album lookup is optional. It sends only the CD's track timings to MusicBrainz, never your audio. See [CD metadata](docs/CD_METADATA.md).
+- Album lookup is optional. It sends only the CD's track timings to MusicBrainz (and GnuDB if MusicBrainz is unavailable), never your audio. See [CD metadata](docs/CD_METADATA.md).
 
 ## Build from source
 
