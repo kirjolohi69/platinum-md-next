@@ -7,8 +7,9 @@
 // no tracks). Parsing mirrors libnetmd's netmd_parse_disc_title, and
 // composeRawTitle writes the same format as netmd_generate_disc_header.
 
-// netmdcli's title write stores each length in one byte.
-const MAX_RAW_TITLE_BYTES = 255;
+// MiniDisc UTOC title storage holds at most 255 cells * 7 bytes = 1785 bytes;
+// the patched netmdcli reads multi-chunk titles and writes 16-bit lengths.
+const MAX_RAW_TITLE_BYTES = 1785;
 
 function parseRawTitle(raw) {
   let title = '';
