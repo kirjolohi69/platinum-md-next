@@ -77,6 +77,7 @@ function recorder(raw, names) {
       if (failure) throw Object.assign(new Error('netmdcli failed'), { exitCode: failure });
       if (args[0] === 'move') state.tracks.splice(args[2], 0, state.tracks.splice(args[1], 1)[0]);
       if (args[0] === 'delete') state.tracks.splice(args[1], 1);
+      if (args[0] === 'erase' && args[1] === 'force') { state.tracks = []; state.raw = ''; }
       if (args[0] === 'settitle') state.raw = args[1];
       if (args[1] === 'send') {
         state.tracks.push({ name: args.at(-1), bitrate: 'SP', protect: 'UNPROTECTED', time: '00:03:00' });
@@ -171,13 +172,22 @@ test('discs whose groups cannot be read safely stay protected', async () => {
   assert.equal(state.calls.some(c => c[0] === 'delete'), false);
 });
 
-test('group lines too long for the recorder are refused before writing', async () => {
+test('group lines longer than 255 bytes work, and lines past 1785 bytes are refused before writing', async () => {
   const long = 'x'.repeat(120);
   const { service, state } = recorder(`0;Disc//1;${long}//2;${long}//`, ['One', 'Two']);
   await service.connect();
-  await assert.rejects(service.edit({ action: 'renameDisc', revision: service.disc.revision, title: 'A longer disc title' }, async () => true),
+  await service.edit({ action: 'renameDisc', revision: service.disc.revision, title: 'A longer disc title' }, async () => true);
+  assert.ok(Buffer.byteLength(state.raw) > 255);
+  assert.equal(service.disc.title, 'A longer disc title');
+  assert.equal(service.disc.groups.length, 2);
+
+  const many = Array.from({ length: 15 }, (_, i) => `${i + 1};${'g'.repeat(112)}`).join('//');
+  const tracks = Array.from({ length: 15 }, (_, i) => `T${i + 1}`);
+  const full = recorder(`0;Disc//${many}//`, tracks);
+  await full.service.connect();
+  await assert.rejects(full.service.edit({ action: 'renameDisc', revision: full.service.disc.revision, title: 'A'.repeat(120) }, async () => true),
     /too long/);
-  assert.deepEqual(settitles(state), []);
+  assert.deepEqual(settitles(full.state), []);
 });
 
 test('groups running past the last track can be repaired after confirming', async () => {
@@ -385,15 +395,15 @@ test('after Stop, the tracks already recorded are grouped and the album title is
 });
 
 test('a group that cannot be added is refused before anything is recorded', async t => {
-  for (const [raw, names, groupName, error] of [
-    ['AC;DC', ['A'], 'Album', /Groups cannot be changed/],
-    ['0;Disc//1;Old//', ['A'], 'x'.repeat(120), /too long/]
+  const crowded = '0;Disc//' + Array.from({ length: 15 }, (_, i) => `${i + 1};${'g'.repeat(110)}`).join('//') + '//';
+  const existing = Array.from({ length: 15 }, (_, i) => `Track ${i + 1}`);
+  for (const [raw, tracks, names, groupName, error] of [
+    ['AC;DC', ['Existing'], ['A'], 'Album', /Groups cannot be changed/],
+    [crowded, existing, ['A'], 'x'.repeat(120), /too long/]
   ]) {
-    const { service, state } = recorder(raw, ['Existing']);
+    const { service, state } = recorder(raw, tracks);
     await service.connect();
     const request = await queue(t, service, names);
-    if (groupName.length === 120) state.raw = '0;' + 'D'.repeat(120) + '//1;Older//';
-    await service.connect();
     await assert.rejects(service.upload({ ...request, revision: service.disc.revision, groupName }, async () => true), error);
     assert.equal(state.calls.some(c => c[1] === 'send' || c[0] === 'settitle'), false);
   }
@@ -408,3 +418,54 @@ test('if the new group cannot be verified, the recorded tracks are not offered a
   assert.equal(service.files.size, 0);
   assert.equal(state.tracks.length, 1);
 });
+
+test('recording several albums past 255 bytes keeps the last album group intact', async t => {
+  const initial = '0;CD Collection//1-10;First Long Album Title (Deluxe)//11-20;Second Long Album Title (Deluxe)//' +
+    '21-30;Third Long Album Title (Deluxe)//31-40;Fourth Long Album Title (Deluxe)//41-50;Fifth Long Album Title (Deluxe)//' +
+    '51-60;Sixth Long Album Title (Deluxe)//';
+  const existing = Array.from({ length: 60 }, (_, i) => `Song ${i + 1}`);
+  const { service, state } = recorder(initial, existing);
+  await service.connect();
+  assert.equal(service.disc.groupsEditable, true);
+  await service.upload({ ...await queue(t, service, ['Track A', 'Track B']), groupName: 'Seventh Final Album Title (Deluxe)' }, async () => true);
+  assert.ok(Buffer.byteLength(state.raw) > 255);
+  assert.equal(service.disc.groupsEditable, true);
+  assert.equal(service.disc.groups.length, 7);
+  assert.deepEqual(service.disc.groups.at(-1), { name: 'Seventh Final Album Title (Deluxe)', start: 60, end: 61 });
+});
+
+test('eraseDisc wipes tracks, title and groups after confirmation, even when groups are locked', async () => {
+  // Normal grouped disc: cancel does nothing; confirm calls erase force and verifies blank disc.
+  const { service, state } = tomPetty();
+  await service.connect();
+  let prompt;
+  await service.edit({ action: 'eraseDisc', revision: service.disc.revision }, async (m, d) => { prompt = `${m} ${d}`; return false; });
+  assert.match(prompt, /Erase the entire MiniDisc\?/);
+  assert.match(prompt, /6 tracks/);
+  assert.equal(state.calls.some(c => c[0] === 'erase'), false);
+  await service.edit({ action: 'eraseDisc', revision: service.disc.revision }, async () => true);
+  assert.deepEqual(state.calls.filter(c => c[0] === 'erase'), [['erase', 'force']]);
+  assert.equal(state.tracks.length, 0);
+  assert.equal(state.raw, '');
+  assert.equal(service.disc.groupCount, 1);
+  assert.equal(service.disc.groupsEditable, true);
+  // Already-blank disc is refused cleanly.
+  await assert.rejects(service.edit({ action: 'eraseDisc', revision: service.disc.revision }, async () => true), /already blank/);
+
+  // Locked-groups disc (e.g. non-ASCII characters): deleteTracks is blocked, but eraseDisc still works.
+  const locked = recorder('0;Disc//1-2;Ä//', ['One', 'Two', 'Three']);
+  await locked.service.connect();
+  assert.equal(locked.service.disc.groupsEditable, false);
+  await locked.service.edit({ action: 'eraseDisc', revision: locked.service.disc.revision }, async () => true);
+  assert.equal(locked.state.tracks.length, 0);
+  assert.equal(locked.state.raw, '');
+  assert.equal(locked.service.disc.groupsEditable, true);
+
+  // If the disc does not read back blank after erase, verification fails.
+  const stuck = tomPetty();
+  await stuck.service.connect();
+  stuck.state.meddle = (s, args) => { if (args[0] === 'erase') s.raw = '0;Still There//'; };
+  await assert.rejects(stuck.service.edit({ action: 'eraseDisc', revision: stuck.service.disc.revision }, async () => true),
+    /could not be verified/);
+});
+

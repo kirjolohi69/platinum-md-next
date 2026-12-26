@@ -149,6 +149,9 @@ class NetMdService {
     }
     this.disc = disc;
     this.setMediaState('ready');
+    this.log('disc-read', { tracks: disc.tracks.length, groupCount: disc.groupCount,
+      rawTitleBytes: Buffer.byteLength(disc.rawTitle || ''), groupsEditable: disc.groupsEditable,
+      ...(disc.groupsNote ? { groupsNote: disc.groupsNote } : {}) });
     this.emit('disc', disc);
     return disc;
   }
@@ -343,7 +346,7 @@ class NetMdService {
 
   async edit(request, confirm) {
     const { action, revision } = request || {};
-    if (!['renameTrack', 'renameDisc', 'deleteTracks', 'moveTrack', 'repairGroups', 'createGroup', 'renameGroup', 'removeGroup', 'play', 'pause', 'stop', 'next', 'previous'].includes(action)) {
+    if (!['renameTrack', 'renameDisc', 'deleteTracks', 'eraseDisc', 'moveTrack', 'repairGroups', 'createGroup', 'renameGroup', 'removeGroup', 'play', 'pause', 'stop', 'next', 'previous'].includes(action)) {
       throw new Error('Unknown device action.');
     }
     return this.operation('Updating the recorder…', async () => {
@@ -434,6 +437,22 @@ class NetMdService {
         if (!await confirm(`Permanently delete ${indices.length} track(s)?`, names)) return current;
         current = await this.assertUnchanged(current.revision);
         current = await this.deleteTracks(current, indices);
+      } else if (action === 'eraseDisc') {
+        if (!current.tracks.length && current.groupCount <= 1 && !(current.rawTitle || '')) {
+          throw new Error('This MiniDisc is already blank.');
+        }
+        const parts = [];
+        if (current.tracks.length) parts.push(`${current.tracks.length} ${current.tracks.length === 1 ? 'track' : 'tracks'}`);
+        if (current.groupCount > 1) parts.push(`${current.groupCount - 1} ${current.groupCount - 1 === 1 ? 'group' : 'groups'}`);
+        if (current.title && current.title !== '<Untitled>') parts.push(`the disc title "${current.title}"`);
+        const summary = parts.length ? `This will permanently erase ${parts.join(', ')}` : 'This will permanently erase everything on this MiniDisc';
+        if (!await confirm('Erase the entire MiniDisc?', `${summary}, leaving a blank MiniDisc. This cannot be undone.`)) return current;
+        current = await this.assertUnchanged(current.revision);
+        const erased = disc => disc.tracks.length === 0 && disc.groupCount === 1 && !(disc.rawTitle || '');
+        current = await this.change(['erase', 'force'], erased, 90000);
+        if (!erased(current)) {
+          throw new Error('The disc erase could not be verified. Refresh the disc before continuing.');
+        }
       }
       return current;
     });

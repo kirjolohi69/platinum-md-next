@@ -213,3 +213,12 @@ Owner, own Arch Linux system, no recorder attached: built and installed `platinu
 
 - **Arch Linux (KDE Plasma, no recorder attached, 2026-12-18):** Owner built and installed the Electron 45 `main` build (`bc66515`) via `makepkg -Csfi`; the app launched and rendered normally on the desktop.
 - **Linux Mint 22.3 (Cinnamon, iMac, Sony MZ-N910, 2026-12-20):** Owner installed the `main` build (`6ad55b5`, Electron 45.7.0 + System colour palette) from the CI `.deb`. Confirmed normal recording on the Sony MZ-N910 and verified that **Appearance → System** detected the active Cinnamon `Mint-Y-Aqua` / `Mint-Y-Dark-Aqua` desktop accent colour.
+
+## Sony MZ-N510/NF610 checks and long-group / full-erase fixes: 2026-12-26
+
+- **Linux Mint 22.3 (iMac, Sony MZ-N510/NF610, v1.5.0):** Owner's family member confirmed recording CD albums onto the Sony MZ-N510/NF610 works and the songs and groups play and display properly on a dedicated MiniDisc player. However, in Platinum-MD Next the last album's group disappeared, edits were locked with the group-protection notice, and **Erase disc** was disabled.
+- **Root causes fixed:**
+  1. `request_disc_title` in `libnetmd` only read the first USB reply chunk (at most 230 bytes), truncating longer combined disc-title + group headers and dropping the final album's group; `netmd_set_disc_title` also wrote 1-byte lengths (max 255 bytes), and `get_group_count` miscounted plain numeric disc titles without `;`. `libnetmd`, `netmdcli` and `app/groups.cjs` now read multi-chunk disc titles and write 16-bit lengths up to the 1,785-byte MiniDisc UTOC title limit.
+  2. **Erase disc** previously deleted tracks one-by-one and was disabled whenever groups were locked. `netmd_erase_disc` (fixed from upstream's 11-byte over-read to the exact 6-byte `0x18 0x40 ff 00 00` command, with reply status validation) is now wired to a dedicated `eraseDisc` action with confirmation and blank-disc readback verification, available even when groups are locked.
+- **Pending real-hardware verification (required before releasing):** Reading/writing multi-chunk group headers (> 230 bytes, e.g. several albums in groups) and full-disc **Erase disc** on a spare MiniDisc on the Sony MZ-N510/NF610.
+
